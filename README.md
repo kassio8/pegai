@@ -36,6 +36,12 @@ Na primeira execução, o Pegaí prepara o ambiente e instala o yt-dlp, o Deno e
 
 Os arquivos recebem o número de cada vídeo na lista, como `01 - Até Amanhã [lJY-xj-SBhk].mp3`. Se uma faixa estiver indisponível ou falhar na conversão, o Pegaí segue para a próxima e mantém a numeração original. Ao final, mostra quantos itens ficaram salvos e identifica as falhas por número e título.
 
+### Por que aparece `This playlist type is unviewable`?
+
+Se o link contém `list=RD...`, ele pode apontar para um **Mix do YouTube**, uma sequência automática de recomendações. Alguns Mixes precisam do vídeo inicial para listar as faixas. Ao escolher **Playlist inteira**, o Pegaí envia apenas o identificador da lista. Nesses casos, o YouTube devolve essa mensagem antes de o download começar.
+
+Para baixar **uma faixa do Mix**, abra o vídeo desejado no YouTube, clique em **Compartilhar** e cole o link no Pegaí. Se aparecer a pergunta **Só este vídeo ou Playlist inteira?**, escolha **1 — Só este vídeo**. Depois, escolha vídeo ou MP3. Para baixar várias faixas juntas, você pode reuni-las em uma playlist comum e usar o link dessa lista.
+
 ## Onde ficam os arquivos?
 
 O menu mostra a pasta de destino antes de baixar. O Pegaí procura `Downloads` ou `Download` na sua pasta de usuário. Se nenhuma delas existir, usa a pasta de usuário como base. Para playlists, acrescenta o nome da lista à sugestão. Um caminho digitado por você é usado diretamente. O Pegaí cria a pasta escolhida se necessário.
