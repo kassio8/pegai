@@ -54,6 +54,8 @@ def listar_qualidades(url, *, ydl_options=None):
         info = ydl.extract_info(url, download=False)
 
     qualidades = {}
+    prioridades = {}
+    grupos_compativeis = set()
     for formato in info.get("formats", []):
         if formato.get("vcodec") == "none":
             continue
@@ -70,11 +72,12 @@ def listar_qualidades(url, *, ydl_options=None):
         if not resolucao or not format_id or extensao not in ("mp4", "webm"):
             continue
 
+        fps = round(formato.get("fps") or 0)
         descricao = resolucao
-        if formato.get("fps"):
-            descricao += f" {formato['fps']}fps"
+        if fps:
+            descricao += f" {fps}fps"
         somente_video = formato.get("acodec") == "none"
-        grupo = descricao + (" (só vídeo)" if somente_video else " (com áudio)")
+        grupo = (resolucao, fps, somente_video)
         vcodec = str(formato.get("vcodec", "")).lower()
         compativel = vcodec.startswith("avc1")
         if vcodec.startswith("avc1"):
@@ -93,15 +96,22 @@ def listar_qualidades(url, *, ydl_options=None):
             "selector": f"{format_id}+bestaudio/best" if somente_video else format_id,
             "compativel": compativel,
         }
-        atual = qualidades.get(grupo)
-        if atual is None or (item["compativel"] and not atual["compativel"]):
-            qualidades[grupo] = item
+        chave = (*grupo, codec)
+        prioridade = (formato.get("tbr") or 0, formato.get("filesize") or 0)
+        if chave not in qualidades or prioridade > prioridades[chave]:
+            qualidades[chave] = item
+            prioridades[chave] = prioridade
+        if compativel:
+            grupos_compativeis.add(grupo)
 
     return {
         "title": info.get("title", "Desconhecido"),
         "duration": info.get("duration"),
         "uploader": info.get("uploader", "Desconhecido"),
-        "qualities": list(qualidades.values()),
+        "qualities": [
+            item for chave, item in qualidades.items()
+            if item["compativel"] or chave[:3] not in grupos_compativeis
+        ],
     }
 
 

@@ -130,6 +130,43 @@ class InstallYtDlpTests(unittest.TestCase):
 
 
 class QualitySelectionTests(unittest.TestCase):
+    def test_listar_qualidades_normalizes_fps_and_keeps_best_format(self):
+        casos = [
+            ("maior bitrate", {"fps": 24, "tbr": 1000, "filesize": 9000},
+             {"fps": 24.0, "tbr": 2000, "filesize": 1000}, "segundo"),
+            ("maior bitrate primeiro", {"fps": 24.0, "tbr": 2000},
+             {"fps": 24, "tbr": 1000}, "primeiro"),
+            ("fps arredondado", {"fps": 23.976, "tbr": 1000},
+             {"fps": 24, "tbr": 2000}, "segundo"),
+            ("sem bitrate", {"fps": 24, "tbr": None, "filesize": 1000},
+             {"fps": 24.0, "filesize": 2000}, "segundo"),
+            ("maior arquivo primeiro", {"fps": 24.0, "filesize": 2000},
+             {"fps": 24, "filesize": 1000}, "primeiro"),
+            ("empate de bitrate", {"fps": 24, "tbr": 1000, "filesize": 1000},
+             {"fps": 24.0, "tbr": 1000, "filesize": 2000}, "segundo"),
+            ("sem metadados", {"fps": 24}, {"fps": 24.0}, "primeiro"),
+            ("empate completo", {"fps": 24, "tbr": 1000, "filesize": 2000},
+             {"fps": 24.0, "tbr": 1000, "filesize": 2000}, "primeiro"),
+        ]
+        for nome, primeiro, segundo, escolhido in casos:
+            with self.subTest(nome=nome):
+                formatos = [
+                    {"format_id": identificador, "ext": "mp4", "resolution": "1920×788",
+                     "vcodec": "avc1.640028", "acodec": "none", **dados}
+                    for identificador, dados in (("primeiro", primeiro), ("segundo", segundo))
+                ]
+                ydl = MagicMock()
+                ydl.return_value.__enter__.return_value.extract_info.return_value = {"formats": formatos}
+                with patch.dict(sys.modules, {"yt_dlp": SimpleNamespace(YoutubeDL=ydl)}):
+                    resultado = downloader.core.listar_qualidades("https://example.invalid/video")
+
+                self.assertEqual(resultado["qualities"], [{
+                    "description": "1920×788 24fps H.264 (só vídeo)",
+                    "format_id": escolhido,
+                    "selector": f"{escolhido}+bestaudio/best",
+                    "compativel": True,
+                }])
+
     def test_listar_qualidades_prefers_h264_over_vp9_and_av1(self):
         class FakeYoutubeDL:
             def __init__(self, options):
@@ -147,9 +184,9 @@ class QualitySelectionTests(unittest.TestCase):
                     "duration": 10,
                     "uploader": "Canal",
                     "formats": [
-                        {"format_id": "399", "ext": "mp4", "resolution": "1080p", "vcodec": "av01", "acodec": "none"},
-                        {"format_id": "398", "ext": "mp4", "resolution": "1080p", "vcodec": "vp09", "acodec": "none"},
-                        {"format_id": "137", "ext": "mp4", "resolution": "1080p", "vcodec": "avc1", "acodec": "none"},
+                        {"format_id": "399", "ext": "mp4", "resolution": "1080p", "vcodec": "av01", "acodec": "none", "fps": 24.0, "tbr": 3000},
+                        {"format_id": "398", "ext": "mp4", "resolution": "1080p", "vcodec": "vp09", "acodec": "none", "fps": 24, "tbr": 2000},
+                        {"format_id": "137", "ext": "mp4", "resolution": "1080p", "vcodec": "avc1", "acodec": "none", "fps": 24, "tbr": 1000},
                     ],
                 }
 
