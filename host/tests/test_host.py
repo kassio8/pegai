@@ -25,7 +25,12 @@ class ProtocolTests(unittest.TestCase):
 
     def test_oversized_message_is_rejected_before_payload_read(self):
         stream = io.BytesIO(struct.pack("=I", pegai_host.MAX_MESSAGE_SIZE + 1))
-        with self.assertRaisesRegex(ValueError, "tamanho máximo"):
+        with self.assertRaisesRegex(pegai_host.ProtocolError, "tamanho máximo"):
+            pegai_host.read_message(stream)
+
+    def test_incomplete_frame_is_protocol_error(self):
+        stream = io.BytesIO(struct.pack("=I", 3) + b"{}")
+        with self.assertRaises(pegai_host.ProtocolError):
             pegai_host.read_message(stream)
 
 
@@ -51,6 +56,29 @@ class ValidationTests(unittest.TestCase):
     def test_rejects_invalid_format_id(self):
         with self.assertRaisesRegex(ValueError, "format_id"):
             self.host.handle({"id": "1", "action": "download", "url": "https://youtu.be/abc", "mode": "video", "format_id": "18;rm -rf"})
+
+    def test_rejects_format_expression_as_format_id(self):
+        with self.assertRaisesRegex(ValueError, "format_id"):
+            self.host.handle({"id": "1", "action": "download", "url": "https://youtu.be/abc", "mode": "video", "format_id": "bestvideo+bestaudio"})
+
+    def test_rejects_selector_sent_as_format_id(self):
+        with self.assertRaisesRegex(ValueError, "format_id"):
+            self.host.handle({"id": "1", "action": "download", "url": "https://youtu.be/abc", "mode": "video", "format_id": "137+bestaudio/best"})
+
+    def test_rejects_format_id_outside_last_info(self):
+        self.host.last_formats["https://youtu.be/abc"] = {"137": "137+bestaudio/best"}
+        with self.assertRaisesRegex(ValueError, "último info"):
+            self.host.handle({"id": "1", "action": "download", "url": "https://youtu.be/abc", "mode": "video", "format_id": "18"})
+
+    def test_info_hides_selector_and_download_uses_mapped_selector(self):
+        data = {"title": "Vídeo", "duration": 1, "uploader": "Canal", "qualities": [
+            {"format_id": "137", "selector": "137+bestaudio/best", "description": "1080p H.264", "compativel": True},
+        ]}
+        with patch.object(pegai_host.core, "listar_qualidades", return_value=data), patch.object(self.host, "_start_download") as start:
+            response = self.host.handle({"id": "i", "action": "info", "url": "https://youtu.be/abc"})
+            self.host.handle({"id": "d", "action": "download", "url": "https://youtu.be/abc", "mode": "video", "format_id": "137"})
+        self.assertNotIn("selector", response["qualities"][0])
+        self.assertEqual(start.call_args.args[3], "137+bestaudio/best")
 
     def test_rejects_invalid_video_profile(self):
         with self.assertRaisesRegex(ValueError, "perfil"):
@@ -142,6 +170,7 @@ class DownloadTests(unittest.TestCase):
             self.assertEqual(eventos, ["started", "progress", "done"])
             self.assertEqual(mensagens[1]["percent"], "50%")
             self.assertEqual(mensagens[2]["summary"]["saved"], 1)
+            self.assertEqual(mensagens[2]["summary"]["folders"], [Path(temp).name])
 
 
 if __name__ == "__main__":

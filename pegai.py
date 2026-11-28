@@ -72,7 +72,7 @@ def listar_qualidades(url):
     print(f"\n📹 Título: {dados['title']}")
     print("⏱  Duração indisponível" if duracao is None else f"⏱  Duração: {int(duracao) // 60}min {int(duracao) % 60}s")
     print(f"👤 Canal: {dados['uploader']}\n")
-    return {item["description"]: item["format_id"] for item in dados["qualities"]}, dados["title"]
+    return {item["description"]: item["selector"] for item in dados["qualities"]}, dados["title"]
 
 
 def _url_playlist(url):

@@ -17,10 +17,14 @@ if str(ROOT_DIR) not in sys.path:
 import pegai_core as core
 
 MAX_MESSAGE_SIZE = 64 * 1024
-FORMAT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+*/-]{0,99}$")
+FORMAT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 ALLOWED_HOSTS = {"youtube.com", "youtu.be", "music.youtube.com"}
 PROTECTED_PATH_KEYS = {"path", "pasta", "destination", "output", "output_dir", "download_dir"}
 VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+
+
+class ProtocolError(ValueError):
+    """Erro estrutural: continuar lendo poderia dessincronizar o protocolo."""
 
 
 def read_message(stream, max_size=MAX_MESSAGE_SIZE):
@@ -28,13 +32,13 @@ def read_message(stream, max_size=MAX_MESSAGE_SIZE):
     if not header:
         return None
     if len(header) != 4:
-        raise ValueError("Cabeçalho Native Messaging incompleto.")
+        raise ProtocolError("Cabeçalho Native Messaging incompleto.")
     size = struct.unpack("=I", header)[0]
     if size > max_size:
-        raise ValueError("Mensagem excede o tamanho máximo permitido.")
+        raise ProtocolError("Mensagem excede o tamanho máximo permitido.")
     payload = stream.read(size)
     if len(payload) != size:
-        raise ValueError("Mensagem Native Messaging incompleta.")
+        raise ProtocolError("Mensagem Native Messaging incompleta.")
     try:
         return json.loads(payload.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
@@ -104,7 +108,7 @@ def _validar_format_id(value, allowed=None):
         return
     if not isinstance(value, str) or not FORMAT_ID_RE.fullmatch(value):
         raise ValueError("format_id inválido.")
-    if allowed is not None and allowed and value not in allowed:
+    if not isinstance(allowed, dict) or value not in allowed:
         raise ValueError("format_id não foi devolvido pelo último info.")
 
 
@@ -218,10 +222,14 @@ class NativeHost:
                 response.update(mix=True, playlist_limit=playlist["_pegai_playlist_limit"], warning=playlist["_pegai_notice"])
             return response
         data = core.listar_qualidades(url, ydl_options=options)
-        self.last_formats[url] = {item["format_id"] for item in data["qualities"]}
+        self.last_formats[url] = {item["format_id"]: item["selector"] for item in data["qualities"]}
+        qualities = [
+            {key: item[key] for key in ("format_id", "description", "compativel")}
+            for item in data["qualities"]
+        ]
         return self._response(request_id, ok=True, action="info", type=kind,
                               title=data["title"], duration=data["duration"],
-                              uploader=data["uploader"], qualities=data["qualities"])
+                              uploader=data["uploader"], qualities=qualities)
 
     def _download(self, request_id, request):
         if "ids" in request:
@@ -253,7 +261,7 @@ class NativeHost:
             destino = self.config["download_dir"]
 
         if request.get("format_id"):
-            qualidade = request["format_id"]
+            qualidade = allowed[request["format_id"]]
         elif max_height is not None:
             qualidade = f"bestvideo*[height<={max_height}]+bestaudio/best[height<={max_height}]"
         else:
@@ -310,7 +318,7 @@ class NativeHost:
             self._send(self._response(request_id, event="progress", percent=data.get("_percent_str", "").strip(), speed=data.get("_speed_str", "").strip(), eta=data.get("_eta_str", "").strip(), item=atual["index"], total=atual["total"], title=atual["title"]))
 
         def on_done(summary):
-            resultado = {**summary, "folders": [destino]}
+            resultado = {**summary, "folders": [Path(destino).name]}
             resultado["failures"] = _resumo_falhas(summary.get("failure_details", []), summary.get("failures"))
             if playlist and playlist.get("_pegai_mix"):
                 resultado.update(mix=True, playlist_limit=playlist["_pegai_playlist_limit"], notice=playlist["_pegai_notice"])
@@ -392,6 +400,9 @@ def main():
                 response = {"id": request.get("id") if isinstance(request, dict) else None, "ok": False, "error": str(error)}
             if response is not None:
                 host._send(response)
+        except ProtocolError as error:
+            host._send({"id": None, "ok": False, "error": str(error)})
+            return
         except ValueError as error:
             host._send({"id": None, "ok": False, "error": str(error)})
 

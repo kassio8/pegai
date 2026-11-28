@@ -89,7 +89,8 @@ def listar_qualidades(url, *, ydl_options=None):
             codec = formato.get("vcodec") or "vídeo"
         item = {
             "description": f"{descricao} {codec}" + (" (só vídeo)" if somente_video else " (com áudio)"),
-            "format_id": f"{format_id}+bestaudio/best" if somente_video else format_id,
+            "format_id": format_id,
+            "selector": f"{format_id}+bestaudio/best" if somente_video else format_id,
             "compativel": compativel,
         }
         atual = qualidades.get(grupo)

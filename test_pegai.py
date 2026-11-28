@@ -157,7 +157,8 @@ class QualitySelectionTests(unittest.TestCase):
             dados = downloader.core.listar_qualidades("https://example.invalid/video")
 
         self.assertEqual(len(dados["qualities"]), 1)
-        self.assertEqual(dados["qualities"][0]["format_id"], "137+bestaudio/best")
+        self.assertEqual(dados["qualities"][0]["format_id"], "137")
+        self.assertEqual(dados["qualities"][0]["selector"], "137+bestaudio/best")
         self.assertTrue(dados["qualities"][0]["compativel"])
 
     def test_compativel_profile_prioritizes_h264_in_format_sort(self):
@@ -242,8 +243,9 @@ class QualitySelectionTests(unittest.TestCase):
         self.assertEqual(qualities["360p H.264 (com áudio)"], "18")
         self.assertEqual(qualities["1080p 30fps H.264 (só vídeo)"], "137+bestaudio/best")
 
-        qualidade = next(item for item in dados["qualities"] if item["format_id"] == "137+bestaudio/best")
+        qualidade = next(item for item in dados["qualities"] if item["format_id"] == "137")
         self.assertTrue(qualidade["compativel"])
+        self.assertEqual(qualidade["selector"], "137+bestaudio/best")
         self.assertNotIn("399", [item["format_id"] for item in dados["qualities"]])
 
     def test_menu_passes_selected_selector_without_duplicating_audio(self):
