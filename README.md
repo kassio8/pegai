@@ -56,6 +56,8 @@ A pasta `.venv` guarda o ambiente Python do projeto. Se ela estiver incompleta o
 
 ## Extensão para Chrome e Firefox
 
+**Testado em:** Linux (Ubuntu) com Chrome e Firefox (.deb). Windows, macOS, Snap e outros navegadores baseados em Chromium (Edge, Brave) estão implementados no instalador mas não foram testados.
+
 A extensão é uma interface fina para Chrome e Firefox. O popup e o background ficam em `extension/`; o host Native Messaging em Python fica em `host/` e reutiliza `pegai_core.py`. O host é dono da validação, do destino e do download; o background mantém a conexão mesmo quando o popup fecha.
 
 ### Requisitos
