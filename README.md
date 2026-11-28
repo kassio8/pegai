@@ -54,6 +54,77 @@ Se faltar espaço ou permissão para gravar, o Pegaí interrompe a playlist e in
 
 A pasta `.venv` guarda o ambiente Python do projeto. Se ela estiver incompleta ou incompatível, o Pegaí para e preserva o conteúdo. Renomeie a pasta para um nome livre, como `.venv.backup`, e execute o comando novamente. O Pegaí criará um ambiente novo.
 
+## Extensão para Chrome e Firefox
+
+**Testado em:** Linux (Ubuntu) com Chrome e Firefox (.deb). Windows, macOS, Snap e outros navegadores baseados em Chromium (Edge, Brave) estão implementados no instalador mas não foram testados.
+
+A extensão é uma interface fina para Chrome e Firefox. O popup e o background ficam em `extension/`; o host Native Messaging em Python fica em `host/` e reutiliza `pegai_core.py`. O host é dono da validação, do destino e do download; o background mantém a conexão mesmo quando o popup fecha.
+
+### Requisitos
+
+- Python 3.11 ou superior;
+- Chrome, Chromium, Edge ou Brave, ou Firefox;
+- conexão com a internet;
+- permissão para instalar dependências e registrar o host;
+- FFmpeg para baixar MP3. O instalador prepara o FFmpeg portátil usado pelo projeto.
+
+### Instalação
+
+Abra um terminal na raiz do projeto e execute:
+
+```bash
+python install.py
+python build.py
+```
+
+Use `py` no Windows se `python` não apontar para Python 3.11+.
+
+O instalador cria ou reutiliza `.venv`, instala yt-dlp e imageio-ffmpeg, cria o wrapper do host, grava `host/config.json` com a pasta Downloads padrão e registra o host nos navegadores detectados. Para forçar um navegador, use `python install.py --chrome` ou `python install.py --firefox`. Os flags podem ser usados juntos.
+
+Depois carregue a extensão em modo desenvolvedor:
+
+1. Chrome, Chromium, Edge ou Brave: abra `chrome://extensions`, ative **Modo desenvolvedor**, clique em **Carregar sem compactação** e selecione `dist/chrome`.
+2. Firefox: abra `about:debugging#/runtime/this-firefox`, clique em **Carregar extensão temporária** e selecione `dist/firefox/manifest.json`.
+
+### Como usar
+
+1. Abra um vídeo ou playlist do YouTube.
+2. Clique no ícone do Pegaí.
+3. Escolha **Vídeo** ou **MP3 (192 kbps)**.
+4. Em vídeo avulso, escolha **Melhor qualidade** ou uma qualidade listada pelo host.
+5. Escolha o perfil **Compatível (MP4/H.264)** ou **Máxima qualidade (pode vir WebM/AV1)**. Acima de 1080p, H.264 pode não existir.
+6. Para links com `list=`, escolha **Só este vídeo** ou **Playlist inteira**. Em playlist, escolha a resolução máxima ou **Melhor disponível**.
+7. Clique em **Baixar**. O popup mostra antes um resumo como `Vai baixar: 1 vídeo (MP4)` ou `Vai baixar: 25 faixas da fila (MP3)`.
+
+Em Mix do YouTube (`list=RD...`), a opção de fila exata lê somente faixas já carregadas no painel da página, na ordem mostrada. A fila muda a cada recarga da página. Se a leitura falhar ou estiver vazia, o Pegaí usa yt-dlp e avisa que a ordem pode diferir. Há um download por vez. Fechar popup não cancela download; o background mantém estado e conexão até o fim. Cancelamento interrompe o download entre faixas e no próximo progresso.
+
+Vídeos privados ou indisponíveis são pulados. O resumo agrupa essas faixas por número e mostra outros erros em linhas curtas. O texto completo fica em **Detalhes** no popup.
+
+### Desinstalação
+
+Remova o host e os manifests registrados com:
+
+```bash
+python install.py --uninstall
+```
+
+Depois remova a extensão pela página de extensões do navegador. O comando não remove `.venv` nem arquivos baixados.
+
+### Solução de problemas
+
+- **Host não encontrado:** execute `python install.py` novamente, confirme que o ID da extensão carregada corresponde a `extension/EXTENSION_ID.txt` e recarregue `dist/chrome`. Confira também se `host/pegai_host.sh` ou `host/pegai_host.bat` aponta para o Python absoluto de `.venv`. No Firefox instalado via Snap, registre o host no mesmo ambiente do navegador ou use uma instalação não confinada; o Snap pode bloquear o wrapper.
+- **FFmpeg ausente:** execute `python install.py` para instalar `imageio-ffmpeg`, ou instale FFmpeg no sistema e tente novamente. MP3 precisa de FFmpeg.
+- **yt-dlp desatualizado:** atualize dentro da venv. Em macOS/Linux, use `.venv/bin/python -m pip install -U yt-dlp`; no Windows, use `.venv\Scripts\python -m pip install -U yt-dlp`.
+- **Link `list=RD`:** use a fila exata com as faixas já carregadas. O YouTube pode regerar a fila após recarregar a página. Se o aviso indicar fallback, use uma playlist comum para preservar a lista.
+- **Vídeo privado ou indisponível:** o Pegaí segue para a próxima faixa e agrupa os números no resumo. Confirme acesso ao vídeo no navegador.
+- **.venv quebrada:** não apague a pasta automaticamente. Renomeie-a para `.venv.backup` e execute o instalador novamente.
+- **.venv movida de pasta:** os scripts da venv guardam caminhos absolutos. Recrie a venv na raiz original ou renomeie a pasta quebrada e rode `python install.py` novamente.
+- **Colar no Console:** não cole scripts no Console do navegador. A extensão usa `scripting.executeScript` somente para ler IDs da fila já carregada; não execute código recebido de terceiros.
+
+### Aviso de uso
+
+Uso pessoal. O usuário responde pelo respeito aos termos do YouTube e aos direitos autorais. A extensão não é distribuída em lojas.
+
 ## Licença
 
 Criado por **kassio8**. [Licença MIT](LICENSE)

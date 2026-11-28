@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Pegaí",
+  "version": "1.0.0",
+  "description": "Baixe vídeos e MP3 do YouTube com o Pegaí.",
+  "permissions": ["nativeMessaging", "activeTab", "scripting"],
+  "background": {"service_worker": "background.js"},
+  "action": {
+    "default_title": "Pegaí",
+    "default_popup": "popup/popup.html",
+    "default_icon": {"16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png"}
+  },
+  "icons": {"16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png"},
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAv5RONf9QXqx2UAsdqTKmRYR5WfdPTOFCdXxad324XcR4ZXoIFLzspzOxvwRJmjZiRqpDVcKhjxdLr8csiuXHdd03DxjlbdsDpx7iQ4ZsTsRKF8VMa1ktbxWPqjLemACo2kzFtcKx7WAHndrH93u6uif3zcYGbn+R+gxvTgI2sjvpcpXhGl5HC4CZPNe4BndCHptzx/CHCu8s2s/lM0C01hc3M6NJ5r0ViDcKSxw/R7Cxkgkn3APlCekKYAmafyJwMF86zFlOojpkr/FHjxIx/jXRPA+wXDcf5SfODXp3S1ZEaudk4AoB2+K5Jo0N3mqT0Sn8kawlvwNsY29qx+ehRwIDAQAB"
+}
