@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Pegaí</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <header><span class="mark">▶</span><div><h1>Pegaí</h1><p>Baixe do YouTube</p></div></header>
+    <section id="error" class="notice error" hidden></section>
+    <section id="loading" class="muted">Lendo vídeo atual…</section>
+    <section id="info" hidden>
+      <h2 id="title"></h2><p id="channel" class="muted"></p>
+      <div id="playlistChoice" class="field" hidden><label for="scope">Escopo</label><select id="scope"><option value="video">Só este vídeo</option><option id="queueOption" value="queue" hidden>Baixar a fila exibida na página (ordem exata)</option><option value="playlist">Playlist inteira</option></select><p id="queueCount" class="field-help" hidden></p></div>
+      <div class="field"><label for="mode">Formato</label><select id="mode"><option value="video">Vídeo</option><option value="audio">MP3 (192 kbps)</option></select></div>
+      <div id="profileField" class="field"><label for="profile">Compatibilidade</label><select id="profile"><option value="compativel">Compatível: MP4/H.264</option><option value="maxima">Máxima qualidade: pode vir em WebM/AV1</option></select><p class="field-help">Acima de 1080p, o formato compatível pode não existir.</p></div>
+      <div id="qualityField" class="field"><label for="quality">Qualidade</label><select id="quality"></select></div>
+      <div id="heightField" class="field" hidden><label for="height">Resolução máxima</label><select id="height"><option value="">Melhor disponível</option><option>360</option><option>480</option><option>720</option><option>1080</option><option>1440</option><option>2160</option></select></div>
+      <p id="mixNotice" class="notice warning" hidden>Mix do YouTube: a fila exata usa somente faixas já carregadas na página. A alternativa pelo YouTube pode diferir da fila exibida.</p>
+      <p id="downloadSummary" class="field-help" hidden></p>
+      <button id="download" class="primary">Baixar</button>
+    </section>
+    <section id="progress" hidden><div class="progress-head"><strong id="progressText">Baixando…</strong><span id="progressPercent"></span></div><progress id="progressBar" max="100" value="0"></progress><p id="progressMeta" class="muted"></p><button id="cancel" class="secondary">Cancelar</button></section>
+    <section id="done" class="notice success" hidden></section>
+  </main>
+  <script src="queue.js"></script>
+  <script src="download.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

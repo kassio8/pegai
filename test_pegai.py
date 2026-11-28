@@ -130,6 +130,61 @@ class InstallYtDlpTests(unittest.TestCase):
 
 
 class QualitySelectionTests(unittest.TestCase):
+    def test_listar_qualidades_prefers_h264_over_vp9_and_av1(self):
+        class FakeYoutubeDL:
+            def __init__(self, options):
+                self.options = options
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def extract_info(self, url, download):
+                return {
+                    "title": "Teste",
+                    "duration": 10,
+                    "uploader": "Canal",
+                    "formats": [
+                        {"format_id": "399", "ext": "mp4", "resolution": "1080p", "vcodec": "av01", "acodec": "none"},
+                        {"format_id": "398", "ext": "mp4", "resolution": "1080p", "vcodec": "vp09", "acodec": "none"},
+                        {"format_id": "137", "ext": "mp4", "resolution": "1080p", "vcodec": "avc1", "acodec": "none"},
+                    ],
+                }
+
+        with patch.dict(sys.modules, {"yt_dlp": SimpleNamespace(YoutubeDL=FakeYoutubeDL)}):
+            dados = downloader.core.listar_qualidades("https://example.invalid/video")
+
+        self.assertEqual(len(dados["qualities"]), 1)
+        self.assertEqual(dados["qualities"][0]["format_id"], "137+bestaudio/best")
+        self.assertTrue(dados["qualities"][0]["compativel"])
+
+    def test_compativel_profile_prioritizes_h264_in_format_sort(self):
+        captured = {}
+
+        class FakeYoutubeDL:
+            def __init__(self, options):
+                captured.update(options)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def download(self, urls):
+                return 0
+
+        with (
+            patch.dict(sys.modules, {"yt_dlp": SimpleNamespace(YoutubeDL=FakeYoutubeDL)}),
+            patch.object(downloader.core, "obter_caminho_ffmpeg", return_value=None),
+            patch("os.makedirs"),
+        ):
+            downloader.core.baixar_video("https://example.invalid/video", perfil="compativel")
+
+        self.assertEqual(captured["format_sort"], ["vcodec:h264", "res", "acodec:m4a"])
+
     def test_quality_selectors_keep_audio_formats_correct(self):
         captured = {}
 
@@ -157,6 +212,14 @@ class QualitySelectionTests(unittest.TestCase):
                             "acodec": "aac",
                         },
                         {
+                            "format_id": "399",
+                            "ext": "mp4",
+                            "resolution": "1080p",
+                            "vcodec": "av01",
+                            "acodec": "none",
+                            "fps": 30,
+                        },
+                        {
                             "format_id": "137",
                             "ext": "mp4",
                             "resolution": "1080p",
@@ -172,16 +235,21 @@ class QualitySelectionTests(unittest.TestCase):
             contextlib.redirect_stdout(io.StringIO()) as output,
         ):
             qualities, _ = downloader.listar_qualidades("https://example.invalid/watch?v=1&list=2")
+            dados = downloader.core.listar_qualidades("https://example.invalid/video")
 
         self.assertTrue(captured["noplaylist"])
         self.assertIn("Duração indisponível", output.getvalue())
-        self.assertEqual(qualities["360p (com áudio)"], "18")
-        self.assertEqual(qualities["1080p 30fps (só vídeo)"], "137+bestaudio/best")
+        self.assertEqual(qualities["360p H.264 (com áudio)"], "18")
+        self.assertEqual(qualities["1080p 30fps H.264 (só vídeo)"], "137+bestaudio/best")
+
+        qualidade = next(item for item in dados["qualities"] if item["format_id"] == "137+bestaudio/best")
+        self.assertTrue(qualidade["compativel"])
+        self.assertNotIn("399", [item["format_id"] for item in dados["qualities"]])
 
     def test_menu_passes_selected_selector_without_duplicating_audio(self):
         selector = "137+bestaudio/best"
         with (
-            patch("builtins.input", side_effect=["https://example.invalid/video", "2", "", "0", "-1", "2", "x", "1"]),
+            patch("builtins.input", side_effect=["https://example.invalid/video", "2", "", "", "0", "-1", "2", "x", "1"]),
             patch.object(downloader, "pasta_downloads_padrao", return_value="/tmp/downloads"),
             patch.object(downloader, "listar_qualidades", return_value=({"1080p": selector}, "Teste")),
             patch.object(downloader, "baixar_video") as download,
@@ -190,19 +258,19 @@ class QualitySelectionTests(unittest.TestCase):
             downloader.menu()
 
         download.assert_called_once_with(
-            "https://example.invalid/video", qualidade=selector, pasta="/tmp/downloads"
+            "https://example.invalid/video", qualidade=selector, pasta="/tmp/downloads", perfil="compativel"
         )
 
     def test_download_error_does_not_retry_with_another_quality(self):
         with (
-            patch("builtins.input", side_effect=["url", "2", "destino", "1"]),
+            patch("builtins.input", side_effect=["url", "2", "destino", "1", "1"]),
             patch.object(downloader, "listar_qualidades", return_value=({"360p": "18"}, "Teste")),
             patch.object(downloader, "baixar_video", side_effect=ValueError("falha no download")) as download,
             contextlib.redirect_stdout(io.StringIO()) as output,
         ):
             downloader.menu()
 
-        download.assert_called_once_with("url", qualidade="18", pasta="destino")
+        download.assert_called_once_with("url", qualidade="18", pasta="destino", perfil="compativel")
         self.assertIn("falha no download", output.getvalue())
 
 
@@ -219,6 +287,46 @@ class PlaylistTests(unittest.TestCase):
                 self.assertEqual(downloader._url_playlist(url), self.url)
             with patch("builtins.input", return_value=""):
                 self.assertIsNone(downloader._url_playlist(url))
+
+    def test_mix_keeps_initial_video_and_common_playlist_stays_canonical(self):
+        mix = "https://www.youtube.com/watch?v=abc123_-&list=RDabc"
+        self.assertEqual(
+            downloader.core.url_playlist_canonica(mix),
+            "https://www.youtube.com/watch?v=abc123_-&list=RDabc",
+        )
+        common = "https://www.youtube.com/watch?v=abc&list=PLteste"
+        self.assertEqual(
+            downloader.core.url_playlist_canonica(common),
+            "https://www.youtube.com/playlist?list=PLteste",
+        )
+
+    def test_mix_playlist_applies_configured_item_limit(self):
+        captured = {}
+
+        class FakeYoutubeDL:
+            def __init__(self, options):
+                captured.update(options)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def extract_info(self, url, download):
+                return {"title": "Mix", "entries": [{"id": "abc"}]}
+
+        with patch.dict(sys.modules, {"yt_dlp": SimpleNamespace(YoutubeDL=FakeYoutubeDL)}):
+            playlist = downloader.core._ler_playlist("https://www.youtube.com/watch?v=abc&list=RDabc")
+
+        self.assertEqual(captured["playlistend"], downloader.core.MIX_PLAYLIST_LIMIT)
+        self.assertTrue(playlist["_pegai_mix"])
+        self.assertEqual(
+            playlist["_pegai_notice"],
+            "Mix do YouTube: só a primeira faixa é garantida; o restante é regerado pelo YouTube "
+            f"e pode diferir da fila que você vê. Baixa até {downloader.core.MIX_PLAYLIST_LIMIT} itens. "
+            "Para a lista exata, use uma playlist comum.",
+        )
 
     def test_playlist_destination_is_suggested_but_can_be_replaced(self):
         for resposta in ("", "Minha pasta"):
@@ -259,7 +367,7 @@ class PlaylistTests(unittest.TestCase):
 
     def test_permission_error_guides_user_to_another_folder(self):
         with (
-            patch("builtins.input", side_effect=["https://youtu.be/abc", "1", "destino"]),
+            patch("builtins.input", side_effect=["https://youtu.be/abc", "1", "destino", ""]),
             patch.object(downloader, "baixar_video", side_effect=PermissionError(errno.EACCES, "negado")),
             contextlib.redirect_stdout(io.StringIO()) as output,
         ):
@@ -282,7 +390,7 @@ class PlaylistTests(unittest.TestCase):
 
     def test_playlist_quality_cap_applies_to_every_video(self):
         with (
-            patch("builtins.input", side_effect=[self.url, "2", "destino", "zero", "720"]),
+            patch("builtins.input", side_effect=[self.url, "2", "destino", "1", "zero", "720"]),
             patch.object(downloader, "_ler_playlist", return_value=self.info),
             patch.object(downloader, "_nome_pasta_playlist", return_value="Meu álbum"),
             patch.object(downloader, "baixar_video") as baixar,
@@ -290,7 +398,7 @@ class PlaylistTests(unittest.TestCase):
         ):
             downloader.menu()
         baixar.assert_called_once_with(self.url, qualidade="bestvideo*[height<=720]+bestaudio/best[height<=720]",
-                                       pasta="destino", playlist=self.info)
+                                       pasta="destino", playlist=self.info, perfil="compativel")
 
 
 class FfmpegTests(unittest.TestCase):
@@ -328,6 +436,8 @@ class FfmpegTests(unittest.TestCase):
             downloader.baixar_video("https://example.invalid/video")
 
         self.assertEqual(captured["options"]["format"], "bestvideo*+bestaudio/best")
+        self.assertEqual(captured["options"]["format_sort"], ["vcodec:h264", "res", "acodec:m4a"])
+        self.assertEqual(captured["options"]["merge_output_format"], "mp4")
         self.assertEqual(Path(captured["options"]["outtmpl"]).name, "%(title)s [%(id)s].%(ext)s")
         self.assertEqual(captured["options"]["ffmpeg_location"], "/venv/ffmpeg")
 
@@ -357,6 +467,36 @@ class FfmpegTests(unittest.TestCase):
         self.assertEqual(captured["options"]["ffmpeg_location"], "/venv/ffmpeg")
         self.assertEqual(captured["options"]["postprocessors"][0]["preferredcodec"], "mp3")
         self.assertEqual(Path(captured["options"]["outtmpl"]).name, "%(title)s [%(id)s].%(ext)s")
+
+    def test_video_maxima_profile_keeps_current_selector(self):
+        captured = {}
+
+        class FakeYoutubeDL:
+            def __init__(self, options):
+                captured.update(options)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def download(self, urls):
+                return 0
+
+        with (
+            patch.dict(sys.modules, {"yt_dlp": SimpleNamespace(YoutubeDL=FakeYoutubeDL)}),
+            patch.object(downloader.core, "obter_caminho_ffmpeg", return_value=None),
+            patch("os.makedirs"),
+        ):
+            downloader.core.baixar_video("https://example.invalid/video", perfil="maxima")
+
+        self.assertNotIn("format_sort", captured)
+        self.assertNotIn("merge_output_format", captured)
+
+    def test_video_profile_must_be_known(self):
+        with self.assertRaisesRegex(ValueError, "perfil"):
+            downloader.core.baixar_video("https://example.invalid/video", perfil="webm")
 
 
 if __name__ == "__main__":

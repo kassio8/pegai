@@ -1,0 +1,300 @@
+#!/usr/bin/env python3
+"""Instala o host Native Messaging e prepara a extensão Pegaí."""
+
+import argparse
+import json
+import os
+import shutil
+import stat
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+from pegai import INSTALL_PACKAGES, REQUIRED_DISTRIBUTIONS, _dependencies_installed, _python_is_supported
+from pegai_core import pasta_downloads_padrao
+
+ROOT = Path(__file__).resolve().parent
+HOST_DIR = ROOT / "host"
+HOST_NAME = "br.pegai.host"
+FIREFOX_ID = "pegai@kassio8.local"
+
+
+def venv_dir():
+    return ROOT / ".venv"
+
+
+def venv_python(directory=None):
+    directory = Path(directory or venv_dir())
+    return directory / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def ensure_venv():
+    if sys.version_info < (3, 11):
+        raise RuntimeError("Este instalador requer Python 3.11 ou superior.")
+    directory = venv_dir()
+    python = venv_python(directory)
+    if not os.path.lexists(directory):
+        print("Criando ambiente virtual...")
+        subprocess.check_call([sys.executable, "-m", "venv", str(directory)])
+    elif not python.is_file() or not _python_is_supported(python):
+        raise RuntimeError(
+            f"O ambiente em '{directory}' precisa de um Python 3.11+ funcional. "
+            "Renomeie .venv para um nome livre, como .venv.backup, e execute novamente."
+        )
+    if not _dependencies_installed(python):
+        print("Instalando dependências do projeto...")
+        subprocess.check_call([str(python), "-m", "pip", "install", *INSTALL_PACKAGES])
+    if not verify_venv_dependencies(python):
+        raise RuntimeError(
+            f"Dependências não funcionam na venv '{python}'. "
+            "yt-dlp não pôde ser importado. Execute novamente install.py."
+        )
+    return python
+
+
+def verify_venv_dependencies(python):
+    """Confirma import yt_dlp usando exatamente Python da venv."""
+    result = subprocess.run(
+        [str(python), "-c", "import yt_dlp"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    return result.returncode == 0
+
+
+def wrapper_path():
+    return HOST_DIR / ("pegai_host.bat" if os.name == "nt" else "pegai_host.sh")
+
+
+def write_wrapper(python=None):
+    # Preserve .venv/bin/python. Venv Python is often a symlink; resolve() escapes venv.
+    python = Path(python or venv_python()).absolute()
+    host_script = (HOST_DIR / "pegai_host.py").resolve()
+    wrapper = wrapper_path()
+    if os.name == "nt":
+        content = f'@echo off\n"{python}" "{host_script}" %*\n'
+    else:
+        content = f'#!/bin/sh\nexec "{python}" "{host_script}" "$@"\n'
+    wrapper.write_text(content, encoding="utf-8", newline="\n")
+    if os.name != "nt":
+        wrapper.chmod(wrapper.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    return wrapper
+
+
+def chrome_extension_id():
+    value = (ROOT / "extension" / "EXTENSION_ID.txt").read_text(encoding="utf-8").strip()
+    if not value:
+        raise RuntimeError("extension/EXTENSION_ID.txt está vazio.")
+    return value
+
+
+def host_manifest(browser, wrapper):
+    manifest = {"name": HOST_NAME, "description": "Host Native Messaging do Pegaí", "path": str(Path(wrapper).resolve()), "type": "stdio"}
+    if browser == "firefox":
+        manifest["allowed_extensions"] = [FIREFOX_ID]
+    else:
+        manifest["allowed_origins"] = [f"chrome-extension://{chrome_extension_id()}/"]
+    return manifest
+
+
+def manifest_file(directory, browser, wrapper):
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    destination = directory / f"{HOST_NAME}.json"
+    destination.write_text(json.dumps(host_manifest(browser, wrapper), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return destination
+
+
+def _darwin_dirs(home):
+    root = Path(home) / "Library" / "Application Support"
+    return {
+        "chrome": root / "Google" / "Chrome" / "NativeMessagingHosts",
+        "chromium": root / "Chromium" / "NativeMessagingHosts",
+        "edge": root / "Microsoft Edge" / "NativeMessagingHosts",
+        "brave": root / "BraveSoftware" / "Brave-Browser" / "NativeMessagingHosts",
+        "firefox": root / "Mozilla" / "NativeMessagingHosts",
+    }
+
+
+def _linux_dirs(home):
+    root = Path(home) / ".config"
+    return {
+        "chrome": root / "google-chrome" / "NativeMessagingHosts",
+        "chromium": root / "chromium" / "NativeMessagingHosts",
+        "edge": root / "microsoft-edge" / "NativeMessagingHosts",
+        "brave": root / "BraveSoftware" / "Brave-Browser" / "NativeMessagingHosts",
+        "firefox": Path(home) / ".mozilla" / "native-messaging-hosts",
+    }
+
+
+def manifest_directories(system=None, home=None):
+    system = system or sys.platform
+    home = home or Path.home()
+    if system.startswith("win"):
+        return {}
+    if system == "darwin":
+        return _darwin_dirs(home)
+    return _linux_dirs(home)
+
+
+WINDOWS_REGISTRY = {
+    "chrome": r"Software\Google\Chrome\NativeMessagingHosts",
+    "chromium": r"Software\Chromium\NativeMessagingHosts",
+    "edge": r"Software\Microsoft\Edge\NativeMessagingHosts",
+    "brave": r"Software\BraveSoftware\Brave-Browser\NativeMessagingHosts",
+    "firefox": r"Software\Mozilla\NativeMessagingHosts",
+}
+
+
+def detected_browsers(system=None, home=None):
+    system = system or sys.platform
+    home = home or Path.home()
+    if system.startswith("win"):
+        executables = {"chrome": ("chrome.exe",), "chromium": ("chromium.exe",), "edge": ("msedge.exe",), "brave": ("brave.exe",), "firefox": ("firefox.exe",)}
+    elif system == "darwin":
+        executables = {"chrome": ("Google Chrome",), "chromium": ("Chromium",), "edge": ("Microsoft Edge",), "brave": ("Brave Browser",), "firefox": ("Firefox",)}
+    else:
+        executables = {"chrome": ("google-chrome", "google-chrome-stable"), "chromium": ("chromium", "chromium-browser"), "edge": ("microsoft-edge",), "brave": ("brave-browser",), "firefox": ("firefox",)}
+    if system.startswith("win"):
+        return [name for name, commands in executables.items() if any(shutil.which(command) for command in commands)]
+    dirs = manifest_directories(system, home)
+    return [name for name, directory in dirs.items() if directory.parent.exists() or any(shutil.which(command) for command in executables[name])]
+
+
+def selected_browsers(force_chrome=False, force_firefox=False, system=None, home=None):
+    if force_chrome or force_firefox:
+        result = []
+        if force_chrome:
+            result.append("chrome")
+        if force_firefox:
+            result.append("firefox")
+        return result
+    detected = detected_browsers(system, home)
+    return detected
+
+
+def _registry_module():
+    import winreg
+    return winreg
+
+
+def register_windows(browser, manifest_path, winreg_module=None):
+    winreg = winreg_module or _registry_module()
+    key_path = WINDOWS_REGISTRY[browser] + "\\" + HOST_NAME
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_WRITE) as key:
+        winreg.SetValueEx(key, None, 0, winreg.REG_SZ, str(Path(manifest_path).resolve()))
+
+
+def unregister_windows(browser, winreg_module=None):
+    winreg = winreg_module or _registry_module()
+    key_path = WINDOWS_REGISTRY[browser] + "\\" + HOST_NAME
+    try:
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key_path)
+    except FileNotFoundError:
+        pass
+
+
+def windows_manifest_directory(home=None):
+    return Path(home or Path.home()) / "AppData" / "Local" / "Pegaí"
+
+
+def register_browser(browser, wrapper, system=None, home=None, winreg_module=None):
+    system = system or sys.platform
+    if system.startswith("win"):
+        register_windows(browser, manifest_file(windows_manifest_directory(home), browser, wrapper), winreg_module)
+        return None
+    directories = manifest_directories(system, home)
+    return manifest_file(directories[browser], browser, wrapper)
+
+
+def unregister_browser(browser, system=None, home=None, winreg_module=None):
+    system = system or sys.platform
+    if system.startswith("win"):
+        unregister_windows(browser, winreg_module)
+        try:
+            (windows_manifest_directory(home) / f"{HOST_NAME}.json").unlink()
+        except FileNotFoundError:
+            pass
+        return
+    target = manifest_directories(system, home)[browser] / f"{HOST_NAME}.json"
+    try:
+        target.unlink()
+    except FileNotFoundError:
+        pass
+
+
+def smoke_test(wrapper):
+    request = json.dumps({"id": "install-smoke", "action": "ping"}, separators=(",", ":")).encode("utf-8")
+    command = [str(wrapper)]
+    if os.name == "nt":
+        command = ["cmd", "/c", str(wrapper)]
+    process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        process.stdin.write(struct.pack("=I", len(request)) + request)
+        process.stdin.close()
+        header = process.stdout.read(4)
+        if len(header) != 4:
+            raise RuntimeError("Host não respondeu ao teste de fumaça.")
+        size = struct.unpack("=I", header)[0]
+        response = json.loads(process.stdout.read(size).decode("utf-8"))
+        if response.get("id") != "install-smoke" or not response.get("ok"):
+            raise RuntimeError(f"Resposta inválida do host: {response}")
+        return response
+    finally:
+        process.terminate()
+        process.wait(timeout=5)
+
+
+def create_config():
+    target = HOST_DIR / "config.json"
+    if not target.exists():
+        target.write_text(json.dumps({"download_dir": pasta_downloads_padrao()}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return target
+
+
+def print_instructions(browsers):
+    print("\nExtensão instalada no host.")
+    if "chrome" in browsers:
+        print("Chrome: chrome://extensions → Modo desenvolvedor → Carregar sem compactação → dist/chrome")
+    if "firefox" in browsers:
+        print("Firefox: about:debugging#/runtime/this-firefox → Carregar extensão temporária → dist/firefox/manifest.json")
+
+
+def uninstall(browsers, system=None, home=None):
+    for browser in browsers:
+        unregister_browser(browser, system, home)
+    print("Manifests Native Messaging removidos. .venv e downloads foram preservados.")
+
+
+def install(args):
+    python = ensure_venv()
+    wrapper = write_wrapper(python)
+    create_config()
+    browsers = selected_browsers(args.chrome, args.firefox)
+    if not browsers:
+        print("Nenhum Chrome ou Firefox detectado. Use --chrome ou --firefox para forçar.")
+        return
+    print("Testando comunicação com o host...")
+    smoke_test(wrapper)
+    for browser in browsers:
+        target = register_browser(browser, wrapper)
+        print(f"Manifesto registrado: {browser}" + (f" ({target})" if target else ""))
+    print_instructions(browsers)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Instala o host Native Messaging do Pegaí.")
+    parser.add_argument("--chrome", action="store_true", help="força instalação para Chrome/Chromium/Edge/Brave")
+    parser.add_argument("--firefox", action="store_true", help="força instalação para Firefox")
+    parser.add_argument("--uninstall", action="store_true", help="remove manifests e chaves do host")
+    args = parser.parse_args(argv)
+    if args.uninstall:
+        uninstall(selected_browsers(args.chrome, args.firefox) if (args.chrome or args.firefox) else ["chrome", "firefox"])
+        return
+    install(args)
+
+
+if __name__ == "__main__":
+    main()
