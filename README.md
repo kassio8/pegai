@@ -2,130 +2,92 @@
 
 # Pegaí
 
-Baixe vídeos do YouTube ou transforme uma **playlist inteira de músicas em MP3** pelo terminal. Cada vídeo da playlist vira um arquivo de áudio a **192 kbps**.
+Pegaí é uma extensão para Chrome, Firefox e Brave que baixa vídeos, playlists e MP3 do YouTube.
 
-## Como começar
+> **A extensão precisa do host local (`install.py`).** Ela se comunica com esse programa pelo Native Messaging; instale o host antes de carregar a extensão.
 
-Você precisa de **Python 3.11 ou superior**, conexão com a internet e permissão para gravar nas pastas do projeto e dos downloads.
+## O que faz
 
-1. Baixe e extraia o ZIP do projeto ou clone o repositório com `git clone https://github.com/kassio8/pegai.git`.
-2. Abra o terminal na pasta que contém `pegai.py`.
-3. Execute o comando do seu sistema.
+- Baixa vídeos na melhor qualidade disponível ou em uma qualidade escolhida.
+- Oferece os perfis **Compatível (MP4/H.264)** e **Máxima qualidade (pode vir WebM/AV1)**. Acima de 1080p, H.264 pode não existir.
+- Baixa áudio em MP3 a 192 kbps.
+- Permite escolher entre baixar só o vídeo aberto ou a playlist inteira.
+- Em Mixes do YouTube (`list=RD...`), pode ler a fila carregada na página. Se a leitura falhar ou estiver vazia, usa yt-dlp e avisa que a ordem pode diferir.
+- Permite cancelar o download. Há um download por vez; fechar o popup não cancela a tarefa.
 
-| Sistema | Comando |
-| --- | --- |
-| Windows | `py pegai.py` |
-| macOS ou Linux | `python3 pegai.py` |
+## Instalação
 
-Na primeira execução, o Pegaí prepara o ambiente e instala o yt-dlp, o Deno e uma versão portátil do FFmpeg. Quando o menu aparecer, cole o link do YouTube e escolha o que deseja baixar.
+1. Baixe da release os arquivos `pegai-host-v0.1.1.zip`, `pegai-chrome-v0.1.1.zip` e, se for usar Firefox, `pegai-firefox-v0.1.1.zip`.
+2. Extraia o ZIP do host em uma pasta permanente. Abra um terminal nessa pasta e instale o host para o navegador que vai usar:
 
-## Qual opção escolher?
+   ```bash
+   python3 install.py --chrome --brave --firefox
+   ```
 
-| Opção | O que você recebe |
-| --- | --- |
-| **1 — Vídeo (melhor qualidade)** | Cada vídeo na melhor qualidade disponível. |
-| **2 — Vídeo (escolher qualidade)** | Para um vídeo, escolha uma das resoluções listadas. Para uma playlist, informe uma altura máxima, como 720 ou 1080 pixels. |
-| **3 — Somente áudio (MP3)** | Um MP3 para um vídeo avulso ou um MP3 por vídeo da playlist. |
+   Inclua somente as flags dos navegadores desejados. No Windows, use `py` no lugar de `python3` (não testado).
 
-## Como baixar uma playlist de músicas
+3. Extraia o ZIP da extensão em uma pasta permanente e carregue-a no navegador:
 
-1. Cole o link da playlist no Pegaí. Um link direto como `youtube.com/playlist?list=...` já seleciona a lista inteira.
-2. Se você copiou o link enquanto um vídeo tocava (`watch?v=...&list=...`), escolha **2 — Playlist inteira**. Para baixar apenas o vídeo aberto, pressione **Enter**.
-3. No menu de formato, escolha **3 — Somente áudio (MP3)**.
-4. Pressione **Enter** para salvar na pasta sugerida com o nome da playlist. Se preferir, digite o destino exato, como `D:\Músicas\BK`.
+   - **Chrome:** abra `chrome://extensions`, ative **Modo desenvolvedor**, clique em **Carregar sem compactação** e selecione a pasta extraída do ZIP do Chrome.
+   - **Brave:** abra `brave://extensions`, ative **Modo desenvolvedor**, clique em **Carregar sem compactação** e selecione a pasta extraída do ZIP do Chrome.
+   - **Firefox:** abra `about:debugging#/runtime/this-firefox`, clique em **Carregar extensão temporária** e selecione o `manifest.json` da pasta extraída do ZIP do Firefox. A extensão temporária sem assinatura some ao reiniciar o navegador.
 
-Os arquivos recebem o número de cada vídeo na lista, como `01 - Até Amanhã [lJY-xj-SBhk].mp3`. Se uma faixa estiver indisponível ou falhar na conversão, o Pegaí segue para a próxima e mantém a numeração original. Ao final, mostra quantos itens ficaram salvos e identifica as falhas por número e título.
+Se mover a pasta do host depois de instalá-lo, rode `install.py` novamente: o wrapper do Native Messaging guarda o caminho absoluto do host.
 
-### Por que aparece `This playlist type is unviewable`?
+## Como usar
 
-Se o link contém `list=RD...`, ele pode apontar para um **Mix do YouTube**, uma sequência automática de recomendações. Alguns Mixes precisam do vídeo inicial para listar as faixas. Ao escolher **Playlist inteira**, o Pegaí envia apenas o identificador da lista. Nesses casos, o YouTube devolve essa mensagem antes de o download começar.
+1. Abra um vídeo ou playlist do YouTube e clique no ícone do Pegaí.
+2. Escolha **Vídeo** ou **MP3 (192 kbps)**.
+3. Para vídeo, selecione **Melhor qualidade** ou uma das qualidades disponíveis e escolha o perfil compatível ou de máxima qualidade.
+4. Para links com `list=`, escolha **Só este vídeo** ou **Playlist inteira**. Em playlists, selecione uma resolução máxima ou **Melhor disponível**.
+5. Clique em **Baixar**. O popup apresenta um resumo do que será baixado.
 
-Para baixar **uma faixa do Mix**, abra o vídeo desejado no YouTube, clique em **Compartilhar** e cole o link no Pegaí. Se aparecer a pergunta **Só este vídeo ou Playlist inteira?**, escolha **1 — Só este vídeo**. Depois, escolha vídeo ou MP3. Para baixar várias faixas juntas, você pode reuni-las em uma playlist comum e usar o link dessa lista.
+Em um Mix, a fila exata contém as faixas já carregadas no painel da página, na ordem exibida; ela pode mudar ao recarregar a página. O popup mostra o andamento e permite cancelar. Se for fechado, o download continua em segundo plano. Vídeos privados ou indisponíveis são pulados; o resumo informa as falhas.
 
-## Onde ficam os arquivos?
+## Requisitos
 
-O menu mostra a pasta de destino antes de baixar. O Pegaí procura `Downloads` ou `Download` na sua pasta de usuário. Se nenhuma delas existir, usa a pasta de usuário como base. Para playlists, acrescenta o nome da lista à sugestão. Um caminho digitado por você é usado diretamente. O Pegaí cria a pasta escolhida se necessário.
+- Python (testado com Python 3.12), conexão com a internet e permissão para instalar dependências e registrar o host.
+- Chrome, Brave ou Firefox.
+- yt-dlp, instalado pelo host; a primeira instalação baixa cerca de 120 MB.
+- FFmpeg para converter áudio em MP3. O instalador prepara a versão portátil usada pelo projeto.
 
-Cada arquivo inclui o título e o ID do vídeo, como `Minha música [abc123].mp3`. Assim, vídeos diferentes com o mesmo título têm arquivos distintos.
-
-Se faltar espaço ou permissão para gravar, o Pegaí interrompe a playlist e informa quantos itens ficaram pendentes. Libere espaço ou escolha uma pasta onde você possa gravar.
-
-## Se aparecer um aviso sobre a .venv
-
-A pasta `.venv` guarda o ambiente Python do projeto. Se ela estiver incompleta ou incompatível, o Pegaí para e preserva o conteúdo. Renomeie a pasta para um nome livre, como `.venv.backup`, e execute o comando novamente. O Pegaí criará um ambiente novo.
-
-## Extensão para Chrome, Chromium, Edge, Brave e Firefox
+## Testado em
 
 **Testado em:** Linux (Ubuntu) com Chrome, Brave (.deb; vídeo, MP3, playlist, Mix e cancelamento) e Firefox (.deb). Windows e macOS foram cobertos apenas por testes com caminhos simulados, sem teste manual.
 
-A extensão é uma interface fina para navegadores baseados em Chromium e Firefox. O popup e o background ficam em `extension/`; o host Native Messaging em Python fica em `host/` e reutiliza `pegai_core.py`. O host é dono da validação, do destino e do download; o background mantém a conexão mesmo quando o popup fecha.
+## Limitações
 
-### Requisitos
+- Snap, Flatpak e Edge não testados.
+- O Firefox usa extensão temporária sem assinatura, que some ao reiniciar o navegador.
+- A extensão não é distribuída em lojas.
 
-- Python 3.11 ou superior;
-- Chrome, Chromium, Edge ou Brave, ou Firefox;
-- conexão com a internet;
-- permissão para instalar dependências e registrar o host;
-- FFmpeg para baixar MP3. O instalador prepara o FFmpeg portátil usado pelo projeto.
+## Desinstalar
 
-### Instalação
-
-Abra um terminal na raiz do projeto e execute:
+Na pasta extraída do ZIP do host, execute:
 
 ```bash
-python install.py
-python build.py
+python3 install.py --uninstall
 ```
 
-Use `py` no Windows se `python` não apontar para Python 3.11+.
+No Windows, use `py` (não testado). Depois, remova a extensão pela página de extensões do navegador. A desinstalação do host preserva `.venv` e os downloads.
 
-O instalador cria ou reutiliza `.venv`, instala yt-dlp e imageio-ffmpeg, cria o wrapper do host, grava `host/config.json` com a pasta Downloads padrão e registra o host nos navegadores detectados. Para forçar navegadores específicos, use `python install.py --chrome`, `--chromium`, `--edge`, `--brave` ou `--firefox`. As flags podem ser usadas juntas.
+## Aviso de uso
 
-Depois carregue a extensão em modo desenvolvedor:
-
-1. Chrome, Chromium ou Edge: abra `chrome://extensions`, ative **Modo desenvolvedor**, clique em **Carregar sem compactação** e selecione `dist/chrome`.
-2. Brave: abra `brave://extensions`, ative **Modo desenvolvedor**, clique em **Carregar sem compactação** e selecione `dist/chrome`.
-3. Firefox: abra `about:debugging#/runtime/this-firefox`, clique em **Carregar extensão temporária** e selecione `dist/firefox/manifest.json`.
-
-### Como usar
-
-1. Abra um vídeo ou playlist do YouTube.
-2. Clique no ícone do Pegaí.
-3. Escolha **Vídeo** ou **MP3 (192 kbps)**.
-4. Em vídeo avulso, escolha **Melhor qualidade** ou uma qualidade listada pelo host.
-5. Escolha o perfil **Compatível (MP4/H.264)** ou **Máxima qualidade (pode vir WebM/AV1)**. Acima de 1080p, H.264 pode não existir.
-6. Para links com `list=`, escolha **Só este vídeo** ou **Playlist inteira**. Em playlist, escolha a resolução máxima ou **Melhor disponível**.
-7. Clique em **Baixar**. O popup mostra antes um resumo como `Vai baixar: 1 vídeo (MP4)` ou `Vai baixar: 25 faixas da fila (MP3)`.
-
-Em Mix do YouTube (`list=RD...`), a opção de fila exata lê somente faixas já carregadas no painel da página, na ordem mostrada. A fila muda a cada recarga da página. Se a leitura falhar ou estiver vazia, o Pegaí usa yt-dlp e avisa que a ordem pode diferir. Há um download por vez. Fechar popup não cancela download; o background mantém estado e conexão até o fim. Cancelamento interrompe o download entre faixas e no próximo progresso.
-
-Vídeos privados ou indisponíveis são pulados. O resumo agrupa essas faixas por número e mostra outros erros em linhas curtas. O texto completo fica em **Detalhes** no popup.
-
-### Desinstalação
-
-Remova o host e os manifests registrados com:
-
-```bash
-python install.py --uninstall
-```
-
-Depois remova a extensão pela página de extensões do navegador. O comando não remove `.venv` nem arquivos baixados.
-
-### Solução de problemas
-
-- **Host não encontrado:** execute `python install.py` novamente, confirme que o ID da extensão carregada corresponde a `extension/EXTENSION_ID.txt` e recarregue `dist/chrome`. Confira também se `host/pegai_host.sh` ou `host/pegai_host.bat` aponta para o Python absoluto de `.venv`. No Firefox instalado via Snap, registre o host no mesmo ambiente do navegador ou use uma instalação não confinada; o Snap pode bloquear o wrapper.
-- **FFmpeg ausente:** execute `python install.py` para instalar `imageio-ffmpeg`, ou instale FFmpeg no sistema e tente novamente. MP3 precisa de FFmpeg.
-- **yt-dlp desatualizado:** atualize dentro da venv. Em macOS/Linux, use `.venv/bin/python -m pip install -U yt-dlp`; no Windows, use `.venv\Scripts\python -m pip install -U yt-dlp`.
-- **Link `list=RD`:** use a fila exata com as faixas já carregadas. O YouTube pode regerar a fila após recarregar a página. Se o aviso indicar fallback, use uma playlist comum para preservar a lista.
-- **Vídeo privado ou indisponível:** o Pegaí segue para a próxima faixa e agrupa os números no resumo. Confirme acesso ao vídeo no navegador.
-- **.venv quebrada:** não apague a pasta automaticamente. Renomeie-a para `.venv.backup` e execute o instalador novamente.
-- **.venv movida de pasta:** os scripts da venv guardam caminhos absolutos. Recrie a venv na raiz original ou renomeie a pasta quebrada e rode `python install.py` novamente.
-- **Colar no Console:** não cole scripts no Console do navegador. A extensão usa `scripting.executeScript` somente para ler IDs da fila já carregada; não execute código recebido de terceiros.
-
-### Aviso de uso
-
-Uso pessoal. O usuário responde pelo respeito aos termos do YouTube e aos direitos autorais. A extensão não é distribuída em lojas.
+Uso pessoal. O usuário responde pelo respeito aos termos do YouTube e aos direitos autorais.
 
 ## Licença
 
 Criado por **kassio8**. [Licença MIT](LICENSE)
+
+## Desenvolvimento
+
+No clone do repositório, gere as extensões com `python3 build.py`. Para verificar o projeto, rode:
+
+```bash
+python3 -m unittest discover -v
+node test_queue.js
+```
+
+## Uso pela linha de comando (CLI)
+
+O projeto também mantém a interface de terminal para baixar vídeos, playlists e MP3. Na raiz do projeto, execute `python3 pegai.py` (Linux/macOS) ou `py pegai.py` (Windows; não testado).

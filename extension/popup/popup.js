@@ -20,6 +20,7 @@ function promiseCall(method, context, ...args) {
 }
 
 const $ = (id) => document.getElementById(id);
+$("version").textContent = `v${api.runtime.getManifest().version}`;
 const port = api.runtime.connect({name: "popup"});
 let currentUrl = "";
 let currentTabId = null;

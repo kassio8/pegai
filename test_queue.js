@@ -1,7 +1,16 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const {extractQueueIds} = require("./extension/popup/queue.js");
 const {buildDownloadPayload} = require("./extension/popup/download.js");
+
+test("manifests Chrome e Firefox têm a mesma versão", () => {
+  const extension = path.join(__dirname, "extension");
+  const chrome = JSON.parse(fs.readFileSync(path.join(extension, "manifest.chrome.json"), "utf8"));
+  const firefox = JSON.parse(fs.readFileSync(path.join(extension, "manifest.firefox.json"), "utf8"));
+  assert.equal(chrome.version, firefox.version);
+});
 
 function documentWith(selectors) {
   return {querySelectorAll(selector) {

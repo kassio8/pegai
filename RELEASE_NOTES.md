@@ -1,4 +1,9 @@
-# Pegaí v0.1.0
+# Pegaí v0.1.1
+
+## Novidades
+
+- A versão da extensão agora aparece discretamente no rodapé do popup.
+- O README foi reorganizado para priorizar a extensão e manter as instruções da CLI no final.
 
 ## O que funciona
 
@@ -19,8 +24,8 @@
 
 ## Instalação sem clonar o repositório
 
-1. Baixe `pegai-chrome-v0.1.0.zip` para Chrome ou Brave, ou `pegai-firefox-v0.1.0.zip` para Firefox, e extraia o arquivo. Mantenha a pasta da extensão em um local estável.
-2. Baixe e extraia `pegai-host-v0.1.0.zip` em uma pasta permanente. Não mova essa pasta depois da instalação, pois o wrapper do host usa o caminho absoluto de seus arquivos.
+1. Baixe `pegai-chrome-v0.1.1.zip` para Chrome ou Brave, ou `pegai-firefox-v0.1.1.zip` para Firefox, e extraia o arquivo. Mantenha a pasta da extensão em um local estável.
+2. Baixe e extraia `pegai-host-v0.1.1.zip` em uma pasta permanente. Não mova essa pasta depois da instalação, pois o wrapper do host usa o caminho absoluto de seus arquivos.
 3. Abra um terminal na pasta do host e instale o host para o navegador desejado:
 
    ```bash

@@ -2,6 +2,7 @@
 """Gera pacotes instaláveis da extensão Pegaí."""
 
 import shutil
+import json
 import zipfile
 from pathlib import Path
 
@@ -27,7 +28,8 @@ def build():
     DIST.mkdir(exist_ok=True)
     build_browser("chrome", "manifest.chrome.json")
     firefox = build_browser("firefox", "manifest.firefox.json")
-    archive = DIST / "pegai-firefox.zip"
+    manifest = json.loads((firefox / "manifest.json").read_text(encoding="utf-8"))
+    archive = DIST / f"pegai-firefox-v{manifest['version']}.zip"
     if archive.exists():
         archive.unlink()
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:

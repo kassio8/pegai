@@ -13,6 +13,15 @@ downloads/
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.p8
+id_rsa
+id_ed25519
+id_ecdsa
+id_dsa
 
 # Local helper and desktop metadata
 .ignore

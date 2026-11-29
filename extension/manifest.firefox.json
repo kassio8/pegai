@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Pegaí",
-  "version": "1.0.0",
+  "version": "0.1.1",
   "description": "Baixe vídeos e MP3 do YouTube com o Pegaí.",
   "permissions": ["nativeMessaging", "activeTab", "scripting"],
   "background": {"scripts": ["background.js"]},
