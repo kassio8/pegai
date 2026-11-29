@@ -54,11 +54,11 @@ Se faltar espaço ou permissão para gravar, o Pegaí interrompe a playlist e in
 
 A pasta `.venv` guarda o ambiente Python do projeto. Se ela estiver incompleta ou incompatível, o Pegaí para e preserva o conteúdo. Renomeie a pasta para um nome livre, como `.venv.backup`, e execute o comando novamente. O Pegaí criará um ambiente novo.
 
-## Extensão para Chrome e Firefox
+## Extensão para Chrome, Chromium, Edge, Brave e Firefox
 
-**Testado em:** Linux (Ubuntu) com Chrome e Firefox (.deb). Windows, macOS, Snap e outros navegadores baseados em Chromium (Edge, Brave) estão implementados no instalador mas não foram testados.
+**Testado em:** Linux (Ubuntu) com Chrome, Brave (.deb; vídeo, MP3, playlist, Mix e cancelamento) e Firefox (.deb). Windows e macOS foram cobertos apenas por testes com caminhos simulados, sem teste manual.
 
-A extensão é uma interface fina para Chrome e Firefox. O popup e o background ficam em `extension/`; o host Native Messaging em Python fica em `host/` e reutiliza `pegai_core.py`. O host é dono da validação, do destino e do download; o background mantém a conexão mesmo quando o popup fecha.
+A extensão é uma interface fina para navegadores baseados em Chromium e Firefox. O popup e o background ficam em `extension/`; o host Native Messaging em Python fica em `host/` e reutiliza `pegai_core.py`. O host é dono da validação, do destino e do download; o background mantém a conexão mesmo quando o popup fecha.
 
 ### Requisitos
 
@@ -79,12 +79,13 @@ python build.py
 
 Use `py` no Windows se `python` não apontar para Python 3.11+.
 
-O instalador cria ou reutiliza `.venv`, instala yt-dlp e imageio-ffmpeg, cria o wrapper do host, grava `host/config.json` com a pasta Downloads padrão e registra o host nos navegadores detectados. Para forçar um navegador, use `python install.py --chrome` ou `python install.py --firefox`. Os flags podem ser usados juntos.
+O instalador cria ou reutiliza `.venv`, instala yt-dlp e imageio-ffmpeg, cria o wrapper do host, grava `host/config.json` com a pasta Downloads padrão e registra o host nos navegadores detectados. Para forçar navegadores específicos, use `python install.py --chrome`, `--chromium`, `--edge`, `--brave` ou `--firefox`. As flags podem ser usadas juntas.
 
 Depois carregue a extensão em modo desenvolvedor:
 
-1. Chrome, Chromium, Edge ou Brave: abra `chrome://extensions`, ative **Modo desenvolvedor**, clique em **Carregar sem compactação** e selecione `dist/chrome`.
-2. Firefox: abra `about:debugging#/runtime/this-firefox`, clique em **Carregar extensão temporária** e selecione `dist/firefox/manifest.json`.
+1. Chrome, Chromium ou Edge: abra `chrome://extensions`, ative **Modo desenvolvedor**, clique em **Carregar sem compactação** e selecione `dist/chrome`.
+2. Brave: abra `brave://extensions`, ative **Modo desenvolvedor**, clique em **Carregar sem compactação** e selecione `dist/chrome`.
+3. Firefox: abra `about:debugging#/runtime/this-firefox`, clique em **Carregar extensão temporária** e selecione `dist/firefox/manifest.json`.
 
 ### Como usar
 

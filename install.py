@@ -163,14 +163,17 @@ def detected_browsers(system=None, home=None):
     return [name for name, directory in dirs.items() if directory.parent.exists() or any(shutil.which(command) for command in executables[name])]
 
 
-def selected_browsers(force_chrome=False, force_firefox=False, system=None, home=None):
-    if force_chrome or force_firefox:
-        result = []
-        if force_chrome:
-            result.append("chrome")
-        if force_firefox:
-            result.append("firefox")
-        return result
+def selected_browsers(force_chrome=False, force_firefox=False, system=None, home=None,
+                      force_brave=False, force_chromium=False, force_edge=False):
+    forced = {
+        "chrome": force_chrome,
+        "chromium": force_chromium,
+        "edge": force_edge,
+        "brave": force_brave,
+        "firefox": force_firefox,
+    }
+    if any(forced.values()):
+        return [browser for browser, selected in forced.items() if selected]
     detected = detected_browsers(system, home)
     return detected
 
@@ -187,13 +190,14 @@ def register_windows(browser, manifest_path, winreg_module=None):
         winreg.SetValueEx(key, None, 0, winreg.REG_SZ, str(Path(manifest_path).resolve()))
 
 
-def unregister_windows(browser, winreg_module=None):
+def unregister_windows(browser, winreg_module=None, home=None):
     winreg = winreg_module or _registry_module()
     key_path = WINDOWS_REGISTRY[browser] + "\\" + HOST_NAME
     try:
         winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key_path)
     except FileNotFoundError:
         pass
+    (windows_manifest_directory(home) / browser / f"{HOST_NAME}.json").unlink(missing_ok=True)
 
 
 def windows_manifest_directory(home=None):
@@ -203,7 +207,11 @@ def windows_manifest_directory(home=None):
 def register_browser(browser, wrapper, system=None, home=None, winreg_module=None):
     system = system or sys.platform
     if system.startswith("win"):
-        register_windows(browser, manifest_file(windows_manifest_directory(home), browser, wrapper), winreg_module)
+        register_windows(
+            browser,
+            manifest_file(windows_manifest_directory(home) / browser, browser, wrapper),
+            winreg_module,
+        )
         return None
     directories = manifest_directories(system, home)
     return manifest_file(directories[browser], browser, wrapper)
@@ -212,17 +220,10 @@ def register_browser(browser, wrapper, system=None, home=None, winreg_module=Non
 def unregister_browser(browser, system=None, home=None, winreg_module=None):
     system = system or sys.platform
     if system.startswith("win"):
-        unregister_windows(browser, winreg_module)
-        try:
-            (windows_manifest_directory(home) / f"{HOST_NAME}.json").unlink()
-        except FileNotFoundError:
-            pass
+        unregister_windows(browser, winreg_module, home)
         return
     target = manifest_directories(system, home)[browser] / f"{HOST_NAME}.json"
-    try:
-        target.unlink()
-    except FileNotFoundError:
-        pass
+    target.unlink(missing_ok=True)
 
 
 def smoke_test(wrapper):
@@ -260,6 +261,8 @@ def print_instructions(browsers):
         print("Chrome: chrome://extensions → Modo desenvolvedor → Carregar sem compactação → dist/chrome")
     if "firefox" in browsers:
         print("Firefox: about:debugging#/runtime/this-firefox → Carregar extensão temporária → dist/firefox/manifest.json")
+    if "brave" in browsers:
+        print("Brave: brave://extensions → Modo desenvolvedor → Carregar sem compactação → dist/chrome")
 
 
 def uninstall(browsers, system=None, home=None):
@@ -272,9 +275,12 @@ def install(args):
     python = ensure_venv()
     wrapper = write_wrapper(python)
     create_config()
-    browsers = selected_browsers(args.chrome, args.firefox)
+    browsers = selected_browsers(
+        args.chrome, args.firefox, force_brave=getattr(args, "brave", False),
+        force_chromium=getattr(args, "chromium", False), force_edge=getattr(args, "edge", False),
+    )
     if not browsers:
-        print("Nenhum Chrome ou Firefox detectado. Use --chrome ou --firefox para forçar.")
+        print("Nenhum navegador compatível detectado. Use uma flag --chrome, --chromium, --edge, --brave ou --firefox para forçar.")
         return
     print("Testando comunicação com o host...")
     smoke_test(wrapper)
@@ -286,12 +292,24 @@ def install(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Instala o host Native Messaging do Pegaí.")
-    parser.add_argument("--chrome", action="store_true", help="força instalação para Chrome/Chromium/Edge/Brave")
+    parser.add_argument("--chrome", action="store_true", help="força instalação para Chrome")
+    parser.add_argument("--chromium", action="store_true", help="força instalação para Chromium")
+    parser.add_argument("--edge", action="store_true", help="força instalação para Microsoft Edge")
+    parser.add_argument("--brave", action="store_true", help="força instalação para Brave")
     parser.add_argument("--firefox", action="store_true", help="força instalação para Firefox")
     parser.add_argument("--uninstall", action="store_true", help="remove manifests e chaves do host")
     args = parser.parse_args(argv)
     if args.uninstall:
-        uninstall(selected_browsers(args.chrome, args.firefox) if (args.chrome or args.firefox) else ["chrome", "firefox"])
+        browsers = ["chrome", "chromium", "edge", "brave", "firefox"]
+        browser_flags = {
+            "chrome": args.chrome,
+            "chromium": args.chromium,
+            "edge": args.edge,
+            "brave": args.brave,
+            "firefox": args.firefox,
+        }
+        selected = [browser for browser in browsers if browser_flags[browser]]
+        uninstall(selected or browsers)
         return
     install(args)
 

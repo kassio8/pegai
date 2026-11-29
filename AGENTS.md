@@ -65,7 +65,7 @@ Preserve o funcionamento da CLI, da extensão e do host. Execute os seguintes co
 
 ```bash
 python -m unittest discover -v
-node --test
+node test_queue.js
 python build.py
 ```
 
