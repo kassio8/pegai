@@ -256,13 +256,20 @@ def create_config():
 
 
 def print_instructions(browsers):
+    has_dist = (ROOT / "dist").is_dir()
+    chrome_directory = "dist/chrome" if has_dist else "a pasta extraída do zip do Chrome"
+    firefox_manifest = (
+        "dist/firefox/manifest.json"
+        if has_dist
+        else "o manifest.json da pasta extraída do zip do Firefox"
+    )
     print("\nExtensão instalada no host.")
     if "chrome" in browsers:
-        print("Chrome: chrome://extensions → Modo desenvolvedor → Carregar sem compactação → dist/chrome")
+        print(f"Chrome: chrome://extensions → Modo desenvolvedor → Carregar sem compactação → {chrome_directory}")
     if "firefox" in browsers:
-        print("Firefox: about:debugging#/runtime/this-firefox → Carregar extensão temporária → dist/firefox/manifest.json")
+        print(f"Firefox: about:debugging#/runtime/this-firefox → Carregar extensão temporária → {firefox_manifest}")
     if "brave" in browsers:
-        print("Brave: brave://extensions → Modo desenvolvedor → Carregar sem compactação → dist/chrome")
+        print(f"Brave: brave://extensions → Modo desenvolvedor → Carregar sem compactação → {chrome_directory}")
 
 
 def uninstall(browsers, system=None, home=None):

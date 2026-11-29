@@ -1,7 +1,8 @@
+import io
 import json
 import tempfile
 import unittest
-from contextlib import nullcontext
+from contextlib import nullcontext, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -41,6 +42,28 @@ class MockWindowsRegistry:
 
 
 class ManifestTests(unittest.TestCase):
+    def test_print_instructions_use_extracted_zip_paths_without_dist(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(install, "ROOT", Path(temp)):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                install.print_instructions(["chrome", "firefox", "brave"])
+        text = output.getvalue()
+        self.assertIn("Carregar sem compactação → a pasta extraída do zip do Chrome", text)
+        self.assertIn("Carregar extensão temporária → o manifest.json da pasta extraída do zip do Firefox", text)
+        self.assertNotIn("dist/chrome", text)
+        self.assertNotIn("dist/firefox/manifest.json", text)
+
+    def test_print_instructions_keep_dist_paths_when_dist_exists(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(install, "ROOT", Path(temp)):
+            (Path(temp) / "dist").mkdir()
+            output = io.StringIO()
+            with redirect_stdout(output):
+                install.print_instructions(["chrome", "firefox", "brave"])
+        text = output.getvalue()
+        self.assertEqual(text.count("dist/chrome"), 2)
+        self.assertIn("dist/firefox/manifest.json", text)
+        self.assertNotIn("pasta extraída do zip", text)
+
     def test_uninstall_without_browser_flags_always_selects_all_browsers(self):
         browsers = ["chrome", "chromium", "edge", "brave", "firefox"]
         with (
