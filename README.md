@@ -4,7 +4,9 @@
 
 Pegaí é uma extensão para Chrome, Firefox e Brave que baixa vídeos, playlists e MP3 do YouTube.
 
-> **A extensão precisa do host local (`install.py`).** Ela se comunica com esse programa pelo Native Messaging; instale o host antes de carregar a extensão.
+> **A extensão precisa do host local (`install.py`).** Instale-o antes de carregar a extensão.
+
+O host roda no seu computador e usa yt-dlp para obter o conteúdo e FFmpeg para converter áudio em MP3. A extensão encaminha os pedidos e o host local realiza os downloads.
 
 ## O que faz
 
@@ -15,24 +17,41 @@ Pegaí é uma extensão para Chrome, Firefox e Brave que baixa vídeos, playlist
 - Em Mixes do YouTube (`list=RD...`), pode ler a fila carregada na página. Se a leitura falhar ou estiver vazia, usa yt-dlp e avisa que a ordem pode diferir.
 - Permite cancelar o download. Há um download por vez; fechar o popup não cancela a tarefa.
 
+## Requisitos
+
+- Python 3.11 ou superior (o instalador verifica a versão) e um terminal.
+- Conexão com a internet; a primeira instalação baixa cerca de 120 MB de dependências.
+- Chrome, Brave ou Firefox.
+- O instalador instala yt-dlp e FFmpeg automaticamente; não é preciso instalá-los à mão.
+- No Ubuntu/Debian, se a criação da venv falhar por falta do módulo `venv` ou do `ensurepip`, instale `python3-venv`.
+
 ## Instalação
 
-1. Baixe da release os arquivos `pegai-host-v0.1.1.zip`, `pegai-chrome-v0.1.1.zip` e, se for usar Firefox, `pegai-firefox-v0.1.1.zip`.
-2. Extraia o ZIP do host em uma pasta permanente. Abra um terminal nessa pasta e instale o host para o navegador que vai usar:
+1. Na [página de releases](https://github.com/kassio8/pegai/releases), baixe `pegai-v<versão>.zip` da versão mais recente.
+2. Extraia o arquivo numa pasta permanente. A extração cria uma pasta `pegai-v<versão>/`.
+3. Abra um terminal nessa pasta e execute:
 
    ```bash
-   python3 install.py --chrome --brave --firefox
+   python3 install.py
    ```
 
-   Inclua somente as flags dos navegadores desejados. No Windows, use `py` no lugar de `python3` (não testado).
+   Sem flags, o instalador detecta os navegadores disponíveis. Se quiser escolher um navegador, as flags opcionais são:
 
-3. Extraia o ZIP da extensão em uma pasta permanente e carregue-a no navegador:
+   ```bash
+   python3 install.py --chrome
+   python3 install.py --brave
+   python3 install.py --firefox
+   ```
 
-   - **Chrome:** abra `chrome://extensions`, ative **Modo desenvolvedor**, clique em **Carregar sem compactação** e selecione a pasta extraída do ZIP do Chrome.
-   - **Brave:** abra `brave://extensions`, ative **Modo desenvolvedor**, clique em **Carregar sem compactação** e selecione a pasta extraída do ZIP do Chrome.
-   - **Firefox:** abra `about:debugging#/runtime/this-firefox`, clique em **Carregar extensão temporária** e selecione o `manifest.json` da pasta extraída do ZIP do Firefox. A extensão temporária sem assinatura some ao reiniciar o navegador.
+   No Windows, use `py` no lugar de `python3` (não testado).
 
-Se mover a pasta do host depois de instalá-lo, rode `install.py` novamente: o wrapper do Native Messaging guarda o caminho absoluto do host.
+4. Carregue a extensão no navegador:
+
+   - **Chrome:** abra `chrome://extensions`, ative **Modo do desenvolvedor**, clique em **Carregar sem compactação** e selecione `dist/chrome`.
+   - **Brave:** abra `brave://extensions`, ative **Modo do desenvolvedor**, clique em **Carregar sem compactação** e selecione `dist/chrome`.
+   - **Firefox:** abra `about:debugging#/runtime/this-firefox`, clique em **Carregar extensão temporária** e selecione `dist/firefox/manifest.json`. A extensão temporária sem assinatura some ao reiniciar o navegador.
+
+Se mover a pasta extraída, rode `install.py` de novo e recarregue a extensão no navegador. O wrapper do host usa o caminho absoluto da pasta.
 
 ## Como usar
 
@@ -44,26 +63,40 @@ Se mover a pasta do host depois de instalá-lo, rode `install.py` novamente: o w
 
 Em um Mix, a fila exata contém as faixas já carregadas no painel da página, na ordem exibida; ela pode mudar ao recarregar a página. O popup mostra o andamento e permite cancelar. Se for fechado, o download continua em segundo plano. Vídeos privados ou indisponíveis são pulados; o resumo informa as falhas.
 
-## Requisitos
+## Onde ficam os downloads
 
-- Python (testado com Python 3.12), conexão com a internet e permissão para instalar dependências e registrar o host.
-- Chrome, Brave ou Firefox.
-- yt-dlp, instalado pelo host; a primeira instalação baixa cerca de 120 MB.
-- FFmpeg para converter áudio em MP3. O instalador prepara a versão portátil usada pelo projeto.
+Por padrão, o host usa a pasta `Downloads` do usuário; se ela não existir, usa `Download` e, se essa também não existir, a pasta pessoal. Os itens de uma playlist são salvos em uma subpasta com o nome da lista.
 
-## Testado em
+Para mudar a pasta usada pela extensão, edite `host/config.json` e altere o valor de `download_dir`, por exemplo:
 
-**Testado em:** Linux (Ubuntu) com Chrome, Brave (.deb; vídeo, MP3, playlist, Mix e cancelamento) e Firefox (.deb). Windows e macOS foram cobertos apenas por testes com caminhos simulados, sem teste manual.
+```json
+{"download_dir": "/caminho/para/Downloads/Pegai"}
+```
 
-## Limitações
+No Windows, use o caminho da pasta no formato reconhecido pelo sistema, como `C:\\Users\\Nome\\Downloads\\Pegai` no JSON.
 
+## Privacidade e permissões
+
+O host é um programa Python que roda localmente e executa os downloads. A extensão não escolhe o caminho de saída nem envia um seletor de formato do yt-dlp: ela envia o ID de formato escolhido, e o host valida esse ID e o mapeia para o seletor correspondente.
+
+Os manifests declaram estas permissões:
+
+- `nativeMessaging`: troca mensagens entre a extensão e o host local.
+- `activeTab`: concede acesso temporário à aba ativa quando o usuário abre o popup.
+- `scripting`: executa a leitura dos IDs das faixas do Mix já carregadas na página, quando o usuário escolhe a fila.
+
+A extensão não tem acesso permanente a nenhum site; recebe acesso temporário à aba ativa por `activeTab` quando o usuário abre o popup. O código do Pegaí só contém endereços do YouTube, acessados pelo yt-dlp. Na instalação, o pip baixa as dependências do PyPI.
+
+## Compatibilidade e limitações
+
+- **Testado em:** Linux (Ubuntu, pacotes `.deb`) com Chrome, Firefox e Brave, nas funções vídeo, MP3, playlist, Mix e cancelamento. Windows e macOS foram cobertos apenas por testes com caminhos simulados, sem teste manual.
 - Snap, Flatpak e Edge não testados.
 - O Firefox usa extensão temporária sem assinatura, que some ao reiniciar o navegador.
 - A extensão não é distribuída em lojas.
 
 ## Desinstalar
 
-Na pasta extraída do ZIP do host, execute:
+Na pasta extraída do zip, execute:
 
 ```bash
 python3 install.py --uninstall
@@ -81,7 +114,7 @@ Criado por **kassio8**. [Licença MIT](LICENSE)
 
 ## Desenvolvimento
 
-No clone do repositório, gere as extensões com `python3 build.py`. Para verificar o projeto, rode:
+No clone do repositório, gere o pacote com `python3 build.py`. Para verificar o projeto, rode:
 
 ```bash
 python3 -m unittest discover -v
