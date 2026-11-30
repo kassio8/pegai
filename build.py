@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Gera as pastas das extensões e o pacote único instalável do Pegaí."""
 
+import hashlib
 import json
 import shutil
 import stat
@@ -103,6 +104,8 @@ def build(output_dir=None):
 
     archive = output_dir / f"pegai-v{version}.zip"
     _write_deterministic_zip(archive, f"pegai-v{version}", _package_sources(output_dir))
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    sums_file.write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
     print(f"Chrome: {chrome}")
     print(f"Firefox: {firefox}")
     print(f"Pacote: {archive}")

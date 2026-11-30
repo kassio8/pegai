@@ -21,6 +21,9 @@ class BuildArchiveTests(unittest.TestCase):
 
             digests = [hashlib.sha256(archive.read_bytes()).hexdigest() for archive in archives]
             self.assertEqual(digests[0], digests[1])
+            for archive, digest in zip(archives, digests):
+                sums = (archive.parent / "SHA256SUMS").read_text(encoding="utf-8")
+                self.assertEqual(sums, f"{digest}  {archive.name}\n")
 
             chrome_source = json.loads(Path("extension/manifest.chrome.json").read_text(encoding="utf-8"))
             firefox_source = json.loads(Path("extension/manifest.firefox.json").read_text(encoding="utf-8"))
