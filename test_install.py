@@ -49,6 +49,8 @@ class ManifestTests(unittest.TestCase):
                 install.print_instructions(["chrome", "firefox", "brave"])
         text = output.getvalue()
         self.assertIn("Carregar sem compactação → a pasta extraída do zip do Chrome", text)
+        self.assertEqual(text.count("Modo do desenvolvedor"), 2)
+        self.assertNotIn("Modo desenvolvedor", text)
         self.assertIn("Carregar extensão temporária → o manifest.json da pasta extraída do zip do Firefox", text)
         self.assertNotIn("dist/chrome", text)
         self.assertNotIn("dist/firefox/manifest.json", text)

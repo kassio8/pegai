@@ -265,11 +265,11 @@ def print_instructions(browsers):
     )
     print("\nExtensão instalada no host.")
     if "chrome" in browsers:
-        print(f"Chrome: chrome://extensions → Modo desenvolvedor → Carregar sem compactação → {chrome_directory}")
+        print(f"Chrome: chrome://extensions → Modo do desenvolvedor → Carregar sem compactação → {chrome_directory}")
     if "firefox" in browsers:
         print(f"Firefox: about:debugging#/runtime/this-firefox → Carregar extensão temporária → {firefox_manifest}")
     if "brave" in browsers:
-        print(f"Brave: brave://extensions → Modo desenvolvedor → Carregar sem compactação → {chrome_directory}")
+        print(f"Brave: brave://extensions → Modo do desenvolvedor → Carregar sem compactação → {chrome_directory}")
 
 
 def uninstall(browsers, system=None, home=None):
