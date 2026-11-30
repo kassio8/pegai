@@ -1,65 +1,76 @@
-# Pegaí v0.1.1
-
-## Novidades
-
-- A versão da extensão agora aparece discretamente no rodapé do popup.
-- O README foi reorganizado para priorizar a extensão e manter as instruções da CLI no final.
+# Pegaí v0.1.2
 
 ## O que funciona
 
-- Extensões para Chrome, Brave e Firefox conectadas ao host Native Messaging em Python.
-- Download de vídeos e playlists do YouTube, com escolha de qualidade.
-- Extração de áudio em MP3 a 192 kbps.
-- Leitura da fila carregada de Mix do YouTube; se a fila não puder ser lida, o Mix é obtido com yt-dlp e a ordem pode diferir.
-- Acompanhamento e cancelamento de downloads pela extensão.
-- Uso pela CLI Python também está disponível.
+- Baixa vídeos na melhor qualidade disponível ou em uma qualidade escolhida.
+- Oferece os perfis **Compatível (MP4/H.264)** e **Máxima qualidade (pode vir WebM/AV1)**. Acima de 1080p, H.264 pode não existir.
+- Baixa áudio em MP3 a 192 kbps.
+- Permite escolher entre baixar só o vídeo aberto ou a playlist inteira.
+- Em Mixes do YouTube (`list=RD...`), pode ler a fila carregada na página. Se a leitura falhar ou estiver vazia, usa yt-dlp e avisa que a ordem pode diferir.
+- Permite cancelar o download. Há um download por vez; fechar o popup não cancela a tarefa.
+
+## Novidades
+
+- Um ZIP único reúne instalador, host, CLI, extensões, arquivos necessários e documentação.
+- A instalação foi simplificada: extraia o pacote e execute `python3 install.py`.
+- A v0.1.1 tinha pacotes separados.
 
 ## Requisitos
 
-- Python: testado com Python 3.12. O código exige Python 3.11 ou superior.
-- Acesso à internet para instalar as dependências e baixar conteúdo.
-- yt-dlp para obter vídeos e playlists. O instalador prepara uma venv e instala yt-dlp com os componentes auxiliares necessários.
-- FFmpeg para converter áudio em MP3. O instalador prepara a versão portátil por meio de imageio-ffmpeg.
-- A primeira instalação baixa cerca de 120 MB.
+- Python 3.11 ou superior (o instalador verifica a versão) e um terminal.
+- Conexão com a internet; a primeira instalação baixa cerca de 120 MB de dependências.
+- Chrome, Brave ou Firefox.
+- O instalador instala yt-dlp e FFmpeg automaticamente; não é preciso instalá-los à mão.
+- No Ubuntu/Debian, se a criação da venv falhar por falta do módulo `venv` ou do `ensurepip`, instale `python3-venv`.
 
-## Instalação sem clonar o repositório
+## Instalação
 
-1. Baixe `pegai-chrome-v0.1.1.zip` para Chrome ou Brave, ou `pegai-firefox-v0.1.1.zip` para Firefox, e extraia o arquivo. Mantenha a pasta da extensão em um local estável.
-2. Baixe e extraia `pegai-host-v0.1.1.zip` em uma pasta permanente. Não mova essa pasta depois da instalação, pois o wrapper do host usa o caminho absoluto de seus arquivos.
-3. Abra um terminal na pasta do host e instale o host para o navegador desejado:
+1. Na [página de releases](https://github.com/kassio8/pegai/releases), baixe `pegai-v0.1.2.zip`.
+2. Extraia o arquivo numa pasta permanente. A extração cria uma pasta `pegai-v0.1.2/`.
+3. Abra um terminal nessa pasta e execute:
+
+   ```bash
+   python3 install.py
+   ```
+
+   Sem flags, o instalador detecta os navegadores disponíveis. Se quiser escolher um navegador, as flags opcionais são:
 
    ```bash
    python3 install.py --chrome
-   # ou
    python3 install.py --brave
-   # ou
    python3 install.py --firefox
    ```
 
-   No Windows, use `py install.py --chrome`, `py install.py --brave` ou `py install.py --firefox` (não testado). O instalador cria uma venv, instala as dependências, registra o host e cria seu wrapper.
+   No Windows, use `py` no lugar de `python3` (não testado).
 
-4. Carregue a extensão:
-   - **Chrome:** abra `chrome://extensions`, ative **Modo do desenvolvedor**, selecione **Carregar sem compactação** e escolha a pasta extraída do ZIP do Chrome.
-   - **Brave:** abra `brave://extensions`, ative **Modo do desenvolvedor**, selecione **Carregar sem compactação** e escolha a pasta extraída do ZIP do Chrome.
-   - **Firefox:** abra `about:debugging#/runtime/this-firefox`, selecione **Carregar extensão temporária** e escolha `manifest.json` na pasta extraída do ZIP do Firefox.
+4. Carregue a extensão no navegador:
 
-5. Abra um vídeo ou playlist do YouTube, clique no ícone do Pegaí, escolha vídeo ou MP3 e inicie o download.
+   - **Chrome:** abra `chrome://extensions`, ative **Modo do desenvolvedor**, clique em **Carregar sem compactação** e selecione `dist/chrome`.
+   - **Brave:** abra `brave://extensions`, ative **Modo do desenvolvedor**, clique em **Carregar sem compactação** e selecione `dist/chrome`.
+   - **Firefox:** abra `about:debugging#/runtime/this-firefox`, clique em **Carregar extensão temporária** e selecione `dist/firefox/manifest.json`. A extensão temporária sem assinatura some ao reiniciar o navegador.
+
+## Atualizando de versão anterior
+
+1. Extraia a nova versão em uma pasta nova, sem substituir a pasta antiga.
+2. Abra um terminal nessa nova pasta e execute `python3 install.py`.
+3. Remova a extensão antiga pela página do navegador e carregue a nova usando os caminhos `dist/chrome` ou `dist/firefox/manifest.json` acima. As versões têm o mesmo ID.
+4. Depois de carregar a nova extensão, a pasta antiga pode ser apagada.
+
+Se mover a pasta extraída, rode `install.py` de novo e recarregue a extensão no navegador. O wrapper do host usa o caminho absoluto da pasta.
 
 ## Desinstalar
 
-No Linux ou macOS, execute `python3 install.py --uninstall`. O comando remove os registros do host e preserva `.venv` e os downloads.
+Na pasta extraída do zip, execute:
 
-## Se mover a pasta do host
+```bash
+python3 install.py --uninstall
+```
 
-Rode novamente o comando de instalação do navegador, por exemplo `python3 install.py --brave`, porque o wrapper do host guarda caminhos absolutos.
+No Windows, use `py` (não testado). Depois, remova a extensão pela página de extensões do navegador. A desinstalação do host preserva `.venv` e os downloads.
 
-## Uso
+## Verificar o download
 
-Uso pessoal. Respeite os Termos de Serviço do YouTube e os direitos autorais.
-
-## Verificar os arquivos baixados
-
-Os hashes SHA-256 dos pacotes estão em `dist/SHA256SUMS`. A partir da pasta `dist/`, confira-os com:
+Na pasta que contém o ZIP e `SHA256SUMS`, execute:
 
 ```bash
 sha256sum -c SHA256SUMS
@@ -67,7 +78,11 @@ sha256sum -c SHA256SUMS
 
 ## Limitações conhecidas
 
-- Testado manualmente pelo mantenedor em Ubuntu com pacotes `.deb`, usando Chrome, Firefox e Brave.
-- Windows e macOS foram cobertos apenas por testes com caminhos simulados; nunca foram executados em máquinas reais.
-- Snap, Flatpak e Edge não foram testados.
-- A extensão não é distribuída nas lojas. No Chrome e no Brave, deve ser carregada em modo do desenvolvedor. No Firefox, é uma extensão temporária sem assinatura e some ao reiniciar o navegador.
+- **Testado em:** Linux (Ubuntu, pacotes `.deb`) com Chrome, Firefox e Brave, nas funções vídeo, MP3, playlist, Mix e cancelamento. Windows e macOS foram cobertos apenas por testes com caminhos simulados, sem teste manual.
+- Snap, Flatpak e Edge não testados.
+- O Firefox usa extensão temporária sem assinatura, que some ao reiniciar o navegador.
+- A extensão não é distribuída em lojas.
+
+## Uso
+
+Uso pessoal. O usuário responde pelo respeito aos termos do YouTube e aos direitos autorais.
