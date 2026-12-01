@@ -27,7 +27,7 @@ O host roda no seu computador e usa yt-dlp para obter o conteúdo e FFmpeg para 
 
 ## Instalação
 
-1. Na [página de releases](https://github.com/kassio8/pegai/releases), baixe `pegai-v<versão>.zip` da versão mais recente.
+1. Se não for clonar o repositório, na [página de releases](https://github.com/kassio8/pegai/releases), baixe o arquivo `pegai-v<versão>.zip` da versão mais recente. Não baixe os arquivos automáticos “Source code (zip/tar.gz)” do GitHub.
 2. Extraia o arquivo numa pasta permanente. A extração cria uma pasta `pegai-v<versão>/`.
 3. Abra um terminal nessa pasta e execute:
 
@@ -43,7 +43,15 @@ O host roda no seu computador e usa yt-dlp para obter o conteúdo e FFmpeg para 
    python3 install.py --firefox
    ```
 
-   No Windows, use `py` no lugar de `python3` (não testado).
+   No Windows, execute em um PowerShell comum, sem abrir como administrador:
+
+   ```powershell
+   python install.py
+   ```
+
+   Se o comando `python` não existir, use `py install.py`.
+
+   Quem clona o repositório executa o mesmo comando; o instalador gera dist/chrome e dist/firefox quando necessário.
 
 4. Carregue a extensão no navegador:
 
@@ -77,7 +85,7 @@ No Windows, use o caminho da pasta no formato reconhecido pelo sistema, como `C:
 
 ## Privacidade e permissões
 
-O host é um programa Python que roda localmente e executa os downloads. A extensão não escolhe o caminho de saída nem envia um seletor de formato do yt-dlp: ela envia o ID de formato escolhido, e o host valida esse ID e o mapeia para o seletor correspondente.
+O host é um programa Python que roda localmente e executa os downloads. A extensão não escolhe onde o arquivo é salvo nem o formato técnico: ela só informa a opção que você escolheu, e o host valida e decide o resto.
 
 Os manifests declaram estas permissões:
 
@@ -85,11 +93,13 @@ Os manifests declaram estas permissões:
 - `activeTab`: concede acesso temporário à aba ativa quando o usuário abre o popup.
 - `scripting`: executa a leitura dos IDs das faixas do Mix já carregadas na página, quando o usuário escolhe a fila.
 
-A extensão não tem acesso permanente a nenhum site; recebe acesso temporário à aba ativa por `activeTab` quando o usuário abre o popup. O código do Pegaí só contém endereços do YouTube, acessados pelo yt-dlp. Na instalação, o pip baixa as dependências do PyPI.
+A extensão não tem acesso permanente a nenhum site; recebe acesso temporário à aba ativa por `activeTab` quando o usuário abre o popup. O código da extensão não faz requisições de rede: ele só troca mensagens com o host local (o único endereço do YouTube que aparece nele serve para interpretar links). Quem acessa a internet é o yt-dlp, no host, que se comunica com o YouTube e com os servidores de vídeo do Google para baixar o conteúdo. Na instalação, o pip baixa as dependências (incluindo yt-dlp e o FFmpeg portátil) do PyPI.
 
 ## Compatibilidade e limitações
 
-- **Testado em:** Linux (Ubuntu, pacotes `.deb`) com Chrome, Firefox e Brave, nas funções vídeo, MP3, playlist, Mix e cancelamento. Windows e macOS foram cobertos apenas por testes com caminhos simulados, sem teste manual.
+- **Testado em:** Linux (Ubuntu, pacotes `.deb`) com Chrome, Firefox e Brave, nas funções vídeo, MP3, playlist, Mix e cancelamento.
+- Testado no Windows 11 com Chrome e Python 3.12 da Microsoft Store; Edge e Firefox no Windows não foram testados.
+- macOS não testado.
 - Snap, Flatpak e Edge não testados.
 - O Firefox usa extensão temporária sem assinatura, que some ao reiniciar o navegador.
 - A extensão não é distribuída em lojas.
@@ -102,7 +112,7 @@ Na pasta extraída do zip, execute:
 python3 install.py --uninstall
 ```
 
-No Windows, use `py` (não testado). Depois, remova a extensão pela página de extensões do navegador. A desinstalação do host preserva `.venv` e os downloads.
+No Windows, execute `python install.py --uninstall`; se o comando `python` não existir, use `py install.py --uninstall` (não testado). Depois, remova a extensão pela página de extensões do navegador. A desinstalação do host preserva `.venv` e os downloads.
 
 ## Aviso de uso
 
@@ -123,4 +133,4 @@ node test_queue.js
 
 ## Uso pela linha de comando (CLI)
 
-O projeto também mantém a interface de terminal para baixar vídeos, playlists e MP3. Na raiz do projeto, execute `python3 pegai.py` (Linux/macOS) ou `py pegai.py` (Windows; não testado).
+O projeto também mantém a interface de terminal para baixar vídeos, playlists e MP3. Na raiz do projeto, execute `python3 pegai.py` (Linux/macOS) ou `python pegai.py` no Windows; se o comando `python` não existir, use `py pegai.py` (não testado).

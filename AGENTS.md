@@ -4,7 +4,7 @@
 
 Pegaí é um baixador de YouTube em Python com `yt-dlp`, disponível pela CLI e por extensão de navegador.
 
-A extensão para Chrome e Firefox é instalada em modo desenvolvedor, sem publicação em loja, mantendo:
+A extensão para Chrome e Firefox é instalada em Modo do desenvolvedor, sem publicação em loja, mantendo:
 
 - download de vídeo ou MP3 em 192 kbps;
 - escolha de qualidade;
