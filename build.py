@@ -84,12 +84,19 @@ def _write_deterministic_zip(archive_path, package_name, sources):
             archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 
 
-def build(output_dir=None):
+def build_extension_dirs(output_dir=None):
+    """Gera apenas dist/chrome e dist/firefox, sem criar pacote ou checksum."""
     output_dir = Path(output_dir or DIST)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     chrome = build_browser(output_dir, "chrome", "manifest.chrome.json")
     firefox = build_browser(output_dir, "firefox", "manifest.firefox.json")
+    return chrome, firefox
+
+
+def build(output_dir=None):
+    output_dir = Path(output_dir or DIST)
+    chrome, firefox = build_extension_dirs(output_dir)
     chrome_manifest = json.loads((chrome / "manifest.json").read_text(encoding="utf-8"))
     firefox_manifest = json.loads((firefox / "manifest.json").read_text(encoding="utf-8"))
     version = chrome_manifest["version"]

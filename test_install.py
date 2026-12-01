@@ -45,8 +45,10 @@ class ManifestTests(unittest.TestCase):
     def test_print_instructions_use_extracted_zip_paths_without_dist(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(install, "ROOT", Path(temp)):
             output = io.StringIO()
-            with redirect_stdout(output):
-                install.print_instructions(["chrome", "firefox", "brave"])
+            with patch.object(install, "ensure_extension_dist") as ensure_dist:
+                with redirect_stdout(output):
+                    install.print_instructions(["chrome", "firefox", "brave"])
+            ensure_dist.assert_not_called()
         text = output.getvalue()
         self.assertIn("Carregar sem compactação → a pasta extraída do zip do Chrome", text)
         self.assertEqual(text.count("Modo do desenvolvedor"), 2)
@@ -65,6 +67,82 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(text.count("dist/chrome"), 2)
         self.assertIn("dist/firefox/manifest.json", text)
         self.assertNotIn("pasta extraída do zip", text)
+
+    def test_print_instructions_build_dist_for_repository_clone_if_missing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "extension").mkdir()
+            (root / "build.py").write_text(
+                "from pathlib import Path\n"
+                "def build_extension_dirs():\n"
+                "    (Path(__file__).parent / 'build-called').touch()\n"
+                "    for name in ('chrome', 'firefox'):\n"
+                "        (Path(__file__).parent / 'dist' / name).mkdir(parents=True, exist_ok=True)\n"
+                "    (Path(__file__).parent / 'dist' / 'firefox' / 'manifest.json').touch()\n",
+                encoding="utf-8",
+            )
+            with patch.object(install, "ROOT", root):
+                install.ensure_extension_dist()
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    install.print_instructions(["chrome", "firefox"])
+            self.assertTrue((root / "build-called").exists())
+            self.assertIn(str((root / "dist/chrome").resolve()), output.getvalue())
+            self.assertIn(str((root / "dist/firefox/manifest.json").resolve()), output.getvalue())
+
+    def test_existing_dist_skips_build(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "dist/chrome").mkdir(parents=True)
+            (root / "extension").mkdir()
+            (root / "build.py").write_text("raise AssertionError('build should not run')\n", encoding="utf-8")
+            with patch.object(install, "ROOT", root):
+                install.ensure_extension_dist()
+            self.assertFalse((root / "build-called").exists())
+
+    def test_missing_build_script_or_extension_keeps_zip_fallback(self):
+        for create_build, create_extension in ((False, True), (True, False)):
+            with self.subTest(create_build=create_build, create_extension=create_extension), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                if create_build:
+                    (root / "build.py").write_text("raise AssertionError('build should not run')\n", encoding="utf-8")
+                if create_extension:
+                    (root / "extension").mkdir()
+                with patch.object(install, "ROOT", root):
+                    install.ensure_extension_dist()
+                self.assertFalse((root / "dist").exists())
+
+    def test_dist_failure_reports_registered_host_and_returns_exit_code_1(self):
+        events = []
+
+        def register(*_args, **_kwargs):
+            events.append("register")
+            return "/tmp/br.pegai.host.json"
+
+        def fail_build():
+            events.append("dist")
+            raise OSError("permissão negada")
+
+        with (
+            patch.object(install, "ensure_venv", return_value=Path("/tmp/python")),
+            patch.object(install, "write_wrapper", return_value=Path("/tmp/host")),
+            patch.object(install, "create_config"),
+            patch.object(install, "selected_browsers", return_value=["chrome"]),
+            patch.object(install, "smoke_test"),
+            patch.object(install, "register_browser", side_effect=register),
+            patch.object(install, "ensure_extension_dist", side_effect=fail_build),
+            patch.object(install, "print_instructions") as print_instructions,
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                exit_code = install.main(["--chrome"])
+
+        self.assertEqual(exit_code, 1)
+        self.assertEqual(events, ["register", "dist"])
+        self.assertIn("O host foi registrado, mas o dist não foi gerado", output.getvalue())
+        self.assertIn("python build.py", output.getvalue())
+        self.assertNotIn("Traceback", output.getvalue())
+        print_instructions.assert_not_called()
 
     def test_uninstall_without_browser_flags_always_selects_all_browsers(self):
         browsers = ["chrome", "chromium", "edge", "brave", "firefox"]
@@ -176,6 +254,55 @@ class ManifestTests(unittest.TestCase):
 
 
 class WindowsRegistrationTests(unittest.TestCase):
+    def test_windows_detection_checks_app_paths_in_both_registry_hives(self):
+        registry = MagicMock()
+        registry.HKEY_CURRENT_USER = object()
+        registry.HKEY_LOCAL_MACHINE = object()
+        def open_key(root, key_path):
+            if root is registry.HKEY_LOCAL_MACHINE and key_path.endswith("\\chrome.exe"):
+                return nullcontext("chrome-app-path")
+            raise FileNotFoundError(key_path)
+
+        registry.OpenKey.side_effect = open_key
+        registry.QueryValueEx.return_value = (r"C:\Program Files\Google\Chrome\Application\chrome.exe", 1)
+
+        def exists(path):
+            return str(path) == r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+
+        with (
+            patch.object(install.shutil, "which", return_value=None),
+            patch.object(Path, "exists", exists),
+        ):
+            browsers = install.detected_browsers(
+                "win32", winreg_module=registry, environ={}
+            )
+        self.assertIn("chrome", browsers)
+        self.assertEqual(registry.OpenKey.call_args_list[0].args[0], registry.HKEY_CURRENT_USER)
+        self.assertEqual(registry.OpenKey.call_args_list[1].args[0], registry.HKEY_LOCAL_MACHINE)
+
+    def test_windows_detection_checks_program_files_localappdata_paths(self):
+        registry = MagicMock()
+        registry.HKEY_CURRENT_USER = object()
+        registry.HKEY_LOCAL_MACHINE = object()
+        registry.OpenKey.side_effect = FileNotFoundError()
+        expected = Path(r"C:\Users\User\AppData\Local\BraveSoftware\Brave-Browser\Application\brave.exe")
+
+        def exists(path):
+            normalize = lambda value: str(value).replace("\\", "/")
+            return normalize(path) == normalize(expected)
+
+        env = {
+            "ProgramFiles": r"C:\Program Files",
+            "ProgramFiles(x86)": r"C:\Program Files (x86)",
+            "LOCALAPPDATA": r"C:\Users\User\AppData\Local",
+        }
+        with (
+            patch.object(install.shutil, "which", return_value=None),
+            patch.object(Path, "exists", exists),
+        ):
+            browsers = install.detected_browsers("win32", winreg_module=registry, environ=env)
+        self.assertIn("brave", browsers)
+
     def test_windows_chrome_and_firefox_use_distinct_manifests(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(install, "chrome_extension_id", return_value="abc123"):
             home = Path(temp)

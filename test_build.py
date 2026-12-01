@@ -7,10 +7,20 @@ from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
 
-from build import build
+from build import build, build_extension_dirs
 
 
 class BuildArchiveTests(unittest.TestCase):
+    def test_extension_dirs_only_does_not_create_archive_or_checksums(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output_dir = Path(temporary) / "dist"
+            chrome, firefox = build_extension_dirs(output_dir)
+
+            self.assertTrue((chrome / "manifest.json").is_file())
+            self.assertTrue((firefox / "manifest.json").is_file())
+            self.assertEqual(list(output_dir.glob("*.zip")), [])
+            self.assertFalse((output_dir / "SHA256SUMS").exists())
+
     def test_single_zip_is_complete_clean_and_deterministic(self):
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)

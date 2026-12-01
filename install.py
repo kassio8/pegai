@@ -2,6 +2,7 @@
 """Instala o host Native Messaging e prepara a extensão Pegaí."""
 
 import argparse
+import importlib.util
 import json
 import os
 import shutil
@@ -148,7 +149,7 @@ WINDOWS_REGISTRY = {
 }
 
 
-def detected_browsers(system=None, home=None):
+def detected_browsers(system=None, home=None, winreg_module=None, environ=None):
     system = system or sys.platform
     home = home or Path.home()
     if system.startswith("win"):
@@ -158,7 +159,41 @@ def detected_browsers(system=None, home=None):
     else:
         executables = {"chrome": ("google-chrome", "google-chrome-stable"), "chromium": ("chromium", "chromium-browser"), "edge": ("microsoft-edge",), "brave": ("brave-browser",), "firefox": ("firefox",)}
     if system.startswith("win"):
-        return [name for name, commands in executables.items() if any(shutil.which(command) for command in commands)]
+        registry = winreg_module or _registry_module()
+        roots = (registry.HKEY_CURRENT_USER, registry.HKEY_LOCAL_MACHINE)
+        env = environ if environ is not None else os.environ
+        program_dirs = [Path(value) for key in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA") if (value := env.get(key))]
+        app_paths_key = r"Software\Microsoft\Windows\CurrentVersion\App Paths"
+        standard_paths = {
+            "chrome": (Path("Google/Chrome/Application/chrome.exe"),),
+            "chromium": (Path("Chromium/Application/chromium.exe"), Path("Chromium/Application/chrome.exe")),
+            "edge": (Path("Microsoft/Edge/Application/msedge.exe"),),
+            "brave": (Path("BraveSoftware/Brave-Browser/Application/brave.exe"),),
+            "firefox": (Path("Mozilla Firefox/firefox.exe"),),
+        }
+
+        def found_in_registry(commands):
+            for command in commands:
+                key_path = app_paths_key + "\\" + command
+                for root in roots:
+                    try:
+                        with registry.OpenKey(root, key_path) as key:
+                            executable, _ = registry.QueryValueEx(key, None)
+                        if Path(executable.strip('"')).exists():
+                            return True
+                    except (OSError, FileNotFoundError, ValueError, TypeError):
+                        continue
+            return False
+
+        def found_in_standard_dirs(browser):
+            return any((directory / relative).exists() for directory in program_dirs for relative in standard_paths[browser])
+
+        return [
+            name for name, commands in executables.items()
+            if any(shutil.which(command) for command in commands)
+            or found_in_registry(commands)
+            or found_in_standard_dirs(name)
+        ]
     dirs = manifest_directories(system, home)
     return [name for name, directory in dirs.items() if directory.parent.exists() or any(shutil.which(command) for command in executables[name])]
 
@@ -257,9 +292,9 @@ def create_config():
 
 def print_instructions(browsers):
     has_dist = (ROOT / "dist").is_dir()
-    chrome_directory = "dist/chrome" if has_dist else "a pasta extraída do zip do Chrome"
+    chrome_directory = str((ROOT / "dist" / "chrome").resolve()) if has_dist else "a pasta extraída do zip do Chrome"
     firefox_manifest = (
-        "dist/firefox/manifest.json"
+        str((ROOT / "dist" / "firefox" / "manifest.json").resolve())
         if has_dist
         else "o manifest.json da pasta extraída do zip do Firefox"
     )
@@ -270,6 +305,20 @@ def print_instructions(browsers):
         print(f"Firefox: about:debugging#/runtime/this-firefox → Carregar extensão temporária → {firefox_manifest}")
     if "brave" in browsers:
         print(f"Brave: brave://extensions → Modo do desenvolvedor → Carregar sem compactação → {chrome_directory}")
+
+
+def ensure_extension_dist():
+    """Build extension folders for a repository clone, not for release zips."""
+    build_file = ROOT / "build.py"
+    extension_dir = ROOT / "extension"
+    chrome_dir = ROOT / "dist" / "chrome"
+    if build_file.is_file() and extension_dir.is_dir() and not chrome_dir.is_dir():
+        spec = importlib.util.spec_from_file_location("_pegai_build", build_file)
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"Não foi possível carregar {build_file}.")
+        builder = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(builder)
+        builder.build_extension_dirs()
 
 
 def uninstall(browsers, system=None, home=None):
@@ -294,7 +343,16 @@ def install(args):
     for browser in browsers:
         target = register_browser(browser, wrapper)
         print(f"Manifesto registrado: {browser}" + (f" ({target})" if target else ""))
+    try:
+        ensure_extension_dist()
+    except Exception as error:
+        print(
+            "O host foi registrado, mas o dist não foi gerado. "
+            f"Execute `python build.py` e tente novamente. Detalhe: {error}"
+        )
+        return 1
     print_instructions(browsers)
+    return 0
 
 
 def main(argv=None):
@@ -317,9 +375,9 @@ def main(argv=None):
         }
         selected = [browser for browser in browsers if browser_flags[browser]]
         uninstall(selected or browsers)
-        return
-    install(args)
+        return 0
+    return install(args)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
